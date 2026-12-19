@@ -1,0 +1,796 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Super AI Hub — Voice + Worker</title>
+  <style>
+    :root {
+      --bg: #0c0f15;
+      --panel: #141923;
+      --panel-2: #1c2331;
+      --text: #eef2f7;
+      --muted: #98a6bd;
+      --accent: #6aa6ff;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --danger: #f87171;
+      --border: rgba(255, 255, 255, 0.11);
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, sans-serif; }
+
+    .shell {
+      display: grid;
+      height: 100dvh;
+      grid-template-columns: 190px minmax(0, 1fr) 310px;
+      grid-template-rows: 54px minmax(0, 1fr) 66px;
+      grid-template-areas:
+        "top top top"
+        "rail stage insp"
+        "rail comp insp";
+    }
+    .top {
+      grid-area: top; display: flex; align-items: center; justify-content: space-between;
+      padding: 0 16px; background: var(--panel); border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); transition: background .3s, box-shadow .3s; }
+    .dot.listening { background: var(--ok); box-shadow: 0 0 14px var(--ok); animation: pulse 1.4s infinite; }
+    .dot.active { background: var(--warn); box-shadow: 0 0 14px var(--warn); animation: pulse 0.8s infinite; }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.7; transform: scale(1.15); }
+    }
+    .meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+    .rail {
+      grid-area: rail; display: flex; flex-direction: column; gap: 6px;
+      padding: 12px; background: var(--panel); border-right: 1px solid var(--border);
+    }
+    .rail button {
+      text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid transparent;
+      background: transparent; color: var(--text); cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+    }
+    .rail button.active { background: var(--panel-2); border-color: var(--border); font-weight: 600; }
+    .badge { font-size: 10px; padding: 2px 6px; border-radius: 999px; background: rgba(106,166,255,.16); color: var(--accent); }
+    .rail-foot { margin-top: auto; font-size: 11px; color: var(--muted); line-height: 1.4; }
+
+    .stage {
+      grid-area: stage; display: flex; flex-direction: column; gap: 10px; padding: 14px; min-height: 0;
+    }
+    .ctx-bar { display: flex; flex-wrap: wrap; gap: 6px; min-height: 26px; }
+    .chip {
+      font-size: 12px; padding: 5px 10px; border-radius: 999px;
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--text); cursor: pointer;
+    }
+    .card {
+      flex: 1; min-height: 0; overflow: auto;
+      background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px;
+    }
+    .app-preview-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+    .status { font-size: 12px; color: var(--ok); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 14px; }
+    .mini { background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    .mini h3 { margin: 0 0 6px; font-size: 14px; }
+    .mini p { margin: 0; font-size: 13px; color: var(--muted); }
+
+    .insp {
+      grid-area: insp; padding: 14px; background: var(--panel); border-left: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 10px; overflow: auto;
+    }
+    .insp h2 { margin: 0; font-size: 14px; }
+    .box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; font-size: 12px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; word-break: break-word; font-size: 11px; color: #cbd5e1; }
+    .act-item { border-left: 3px solid var(--accent); padding-left: 8px; margin-bottom: 8px; }
+    .act-item.warn { border-left-color: var(--warn); }
+
+    .comp {
+      grid-area: comp; display: flex; gap: 8px; align-items: center;
+      padding: 12px 14px; background: var(--panel); border-top: 1px solid var(--border);
+    }
+    .comp input {
+      flex: 1; height: 42px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--panel-2); color: var(--text); padding: 0 14px;
+    }
+    .btn { height: 42px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); cursor: pointer; }
+    .btn.primary { background: var(--accent); color: #09101d; border: none; font-weight: 700; }
+    .btn.danger { background: var(--danger); color: #111; border: none; font-weight: 700; }
+    .pill { font-size: 12px; padding: 5px 10px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border); cursor: pointer; }
+    .pill.active-voice { border-color: var(--ok); color: var(--ok); }
+
+    .voice-bar, .worker-bar {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+      padding: 10px 14px; background: var(--panel-2); border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .voice-bar label, .worker-bar label { font-size: 12px; color: var(--muted); white-space: nowrap; }
+    .voice-bar input[type="text"], .worker-bar input[type="text"], .worker-bar input[type="password"], .worker-bar select {
+      height: 32px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--panel); color: var(--text); padding: 0 10px; font-size: 13px;
+    }
+    .worker-bar input[type="text"] { width: 220px; }
+    .worker-bar input[type="password"] { width: 160px; }
+    .worker-bar select { width: 120px; }
+    .voice-status {
+      font-size: 12px; padding: 4px 10px; border-radius: 999px;
+      background: var(--panel); border: 1px solid var(--border); color: var(--muted);
+    }
+    .voice-status.listening { color: var(--ok); border-color: var(--ok); }
+    .voice-status.active { color: var(--warn); border-color: var(--warn); }
+    .voice-status.error { color: var(--danger); border-color: var(--danger); }
+    .worker-status { font-size: 11px; color: var(--muted); }
+    .worker-status.ok { color: var(--ok); }
+    .worker-status.err { color: var(--danger); }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: min(420px, 100%); background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px;
+    }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+    @media (max-width: 960px) {
+      .shell {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: 54px auto minmax(0, 1fr) 66px;
+        grid-template-areas: "top" "rail" "stage" "comp";
+      }
+      .insp { display: none; }
+      .rail { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--border); padding: 8px; }
+      .rail-foot { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="top">
+      <div class="brand"><span class="dot" id="status-dot"></span><span>Super AI Hub</span></div>
+      <div class="meta">
+        <span class="pill" id="active-pill">app: hub</span>
+        <button class="pill" id="privacy-btn" type="button">Privacy: Standard</button>
+        <button class="pill" id="voice-toggle" type="button">Microfono: Off</button>
+      </div>
+    </header>
+
+    <aside class="rail">
+      <button class="active" data-app="hub" type="button">Hub <span class="badge">core</span></button>
+      <button data-app="bio" type="button">Bio <span class="badge">/bio</span></button>
+      <button data-app="vortex" type="button">Vortex <span class="badge">/vortex</span></button>
+      <button data-app="stylista" type="button">Stylista <span class="badge">/stylista</span></button>
+      <button data-app="neura" type="button">Neura <span class="badge">/neura</span></button>
+      <div class="rail-foot">Scope SW isolati<br/>Voice + Worker LLM<br/>Vortex Study AI</div>
+    </aside>
+
+    <main class="stage">
+      <div class="worker-bar">
+        <label>Worker</label>
+        <input id="worker-url" type="text" value="https://bitter-lab-755f.vortexdigitalinnovation.workers.dev" />
+        <label>Token</label>
+        <input id="worker-token" type="password" placeholder="Bearer token" autocomplete="off" />
+        <label>Modello</label>
+        <select id="worker-model">
+          <option value="gemini">Gemini</option>
+          <option value="groq">Groq</option>
+          <option value="openrouter">OpenRouter</option>
+        </select>
+        <button class="pill" id="test-worker" type="button">Test</button>
+        <span class="worker-status" id="worker-status">Non configurato</span>
+      </div>
+
+      <div class="voice-bar">
+        <label for="wake-word">Wake word</label>
+        <input id="wake-word" type="text" value="Ehi, Vortex" maxlength="40" style="width:140px" />
+        <span class="voice-status" id="voice-status">Inattivo</span>
+        <button class="pill" id="speak-last" type="button">Ripeti risposta</button>
+        <label style="margin-left:8px"><input type="checkbox" id="use-worker" checked /> Usa Worker</label>
+      </div>
+
+      <div class="ctx-bar" id="ctx-bar"></div>
+      <section class="card" id="stage-card"></section>
+    </main>
+
+    <aside class="insp">
+      <h2>Inspector Trace</h2>
+      <div class="box mono" id="trace-box">Nessun trace eseguito</div>
+      <h2>Azioni</h2>
+      <div class="box" id="actions-box">In attesa di un comando</div>
+      <h2>Ultimo JSON / Worker</h2>
+      <div class="box mono" id="json-box">{}</div>
+      <h2>Log vocale</h2>
+      <div class="box mono" id="voice-log">Pronto. Inserisci il Token e premi Test, poi attiva il microfono.</div>
+    </aside>
+
+    <form class="comp" id="composer">
+      <input id="prompt-input" type="text" placeholder="Scrivi, usa un preset, oppure parla dopo «Ehi, Vortex»..." />
+      <button class="btn primary" type="submit">Invia</button>
+    </form>
+  </div>
+
+  <div class="modal-backdrop" id="confirm-modal" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h3 style="margin:0 0 8px;">Conferma richiesta</h3>
+      <p id="confirm-text" style="margin:0;color:var(--muted);font-size:14px;"></p>
+      <div class="modal-actions">
+        <button class="btn" id="confirm-no" type="button">Annulla</button>
+        <button class="btn primary" id="confirm-yes" type="button">Conferma</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const APP_META = {
+      hub: { title: "Orchestratore Centrale", scope: "/hub/", desc: "Smista richieste multi-app, valida il JSON schema e coordina l'handoff." },
+      bio: { title: "Bio PWA", scope: "/bio/", desc: "Check-in benessere e sintesi. Richiede conferma esplicita per scritture." },
+      vortex: { title: "Vortex Study PWA", scope: "/vortex/", desc: "Quiz, scanner esercizi, mappe concettuali e laboratori (lazy-load)." },
+      stylista: { title: "Stylista PWA", scope: "/stylista/", desc: "Outfit, guardaroba, trucco e moduli WASM/FaceMesh caricati su richiesta." },
+      neura: { title: "Neura PWA", scope: "/neura/", desc: "Roleplay linguistico, conversazione e ripasso rapido." },
+    };
+
+    const PRESETS = [
+      { label: "Viaggio: Neura + Stylista", prompt: "Ripasso inglese aeroporto + outfit comodo a strati", scenario: "travel" },
+      { label: "Studio: Vortex", prompt: "Crea un quiz rapido di matematica e una mappa", scenario: "study" },
+      { label: "Benessere: Bio", prompt: "Registra un check-in rapido di sonno ed energia", scenario: "bio" },
+    ];
+
+    const SYSTEM_PROMPT = `Sei l'orchestratore del Super AI Hub. Rispondi sempre in italiano, in modo breve e chiaro.
+Le app disponibili sono:
+- bio: benessere, sonno, energia, check-in
+- vortex: studio, quiz, matematica, mappe concettuali
+- stylista: outfit, vestiti, trucco
+- neura: lingue, inglese, roleplay, conversazione
+- hub: generico
+
+Quando ricevi un comando, rispondi SOLO con un JSON valido di questo formato (niente markdown, niente testo fuori dal JSON):
+{
+  "primary_app": "bio|vortex|stylista|neura|hub",
+  "reply": "testo della risposta parlata all'utente",
+  "actions": [{"app":"...","tool":"...","requires_confirmation":false}],
+  "handoff": {"target_app":"...","route":"/...","context_keys":[]}
+}`;
+
+    let activeApp = "hub";
+    let privateMode = false;
+    let lastPayload = null;
+    let lastReplyText = "";
+    let voiceEnabled = false;
+    let recognition = null;
+    let isListeningForWake = false;
+    let isListeningForCommand = false;
+    let commandTimeout = null;
+    let workerOk = false;
+
+    const stageCard = document.getElementById("stage-card");
+    const ctxBar = document.getElementById("ctx-bar");
+    const activePill = document.getElementById("active-pill");
+    const privacyBtn = document.getElementById("privacy-btn");
+    const voiceToggle = document.getElementById("voice-toggle");
+    const voiceStatus = document.getElementById("voice-status");
+    const statusDot = document.getElementById("status-dot");
+    const wakeWordInput = document.getElementById("wake-word");
+    const voiceLog = document.getElementById("voice-log");
+    const traceBox = document.getElementById("trace-box");
+    const actionsBox = document.getElementById("actions-box");
+    const jsonBox = document.getElementById("json-box");
+    const workerStatus = document.getElementById("worker-status");
+    const useWorkerChk = document.getElementById("use-worker");
+
+    function logVoice(msg) {
+      const t = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      voiceLog.textContent = `[${t}] ${msg}\n` + voiceLog.textContent.split("\n").slice(0, 10).join("\n");
+    }
+
+    function setVoiceUI(state) {
+      statusDot.classList.remove("listening", "active");
+      voiceStatus.classList.remove("listening", "active", "error");
+      if (state === "listening") {
+        statusDot.classList.add("listening");
+        voiceStatus.classList.add("listening");
+        voiceStatus.textContent = "In ascolto (wake word)";
+      } else if (state === "active") {
+        statusDot.classList.add("active");
+        voiceStatus.classList.add("active");
+        voiceStatus.textContent = "Comando in corso…";
+      } else if (state === "error") {
+        voiceStatus.classList.add("error");
+        voiceStatus.textContent = "Errore microfono";
+      } else {
+        voiceStatus.textContent = voiceEnabled ? "Pronto" : "Inattivo";
+      }
+    }
+
+    function normalize(str) {
+      return (str || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^\w\s]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function getWakeWord() {
+      return normalize(wakeWordInput.value || "ehi vortex");
+    }
+
+    function speak(text) {
+      if (!window.speechSynthesis || !text) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "it-IT";
+      u.rate = 1.05;
+      window.speechSynthesis.speak(u);
+      lastReplyText = text;
+    }
+
+    function renderChips() {
+      ctxBar.innerHTML = "";
+      PRESETS.forEach((p) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "chip";
+        b.textContent = p.label;
+        b.onclick = () => {
+          document.getElementById("prompt-input").value = p.prompt;
+          runOrchestrator(p.prompt);
+        };
+        ctxBar.appendChild(b);
+      });
+      if (lastPayload && !privateMode && lastPayload.handoff?.context_keys) {
+        lastPayload.handoff.context_keys.forEach((k) => {
+          const s = document.createElement("span");
+          s.className = "chip";
+          s.style.borderColor = "var(--accent)";
+          s.textContent = `ctx: ${k}`;
+          ctxBar.appendChild(s);
+        });
+      }
+    }
+
+    function setApp(app) {
+      activeApp = app;
+      activePill.textContent = `app: ${app}`;
+      document.querySelectorAll(".rail button").forEach((b) => b.classList.toggle("active", b.dataset.app === app));
+      const meta = APP_META[app] || APP_META.hub;
+      stageCard.innerHTML = `
+        <div class="app-preview-head">
+          <div>
+            <h1 style="margin:0;font-size:20px;">${meta.title}</h1>
+            <small style="color:var(--muted);">scope ${meta.scope}</small>
+          </div>
+          <span class="status">● handshake pronto</span>
+        </div>
+        <p style="color:var(--muted);margin:0;">${meta.desc}</p>
+        <div class="grid-2">
+          <div class="mini">
+            <h3>Risposta AI</h3>
+            <p>${lastPayload ? lastPayload.reply?.text || lastPayload.reply || "—" : "Seleziona un preset, invia un prompt o parla dopo la wake word."}</p>
+          </div>
+          <div class="mini">
+            <h3>Handoff</h3>
+            <p>${lastPayload?.handoff ? `${lastPayload.handoff.target_app} → ${lastPayload.handoff.route}` : "Nessun handoff attivo"}</p>
+          </div>
+        </div>
+      `;
+    }
+
+    function askConfirm(message) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById("confirm-modal");
+        document.getElementById("confirm-text").textContent = message;
+        modal.classList.add("open");
+        const cleanup = (val) => {
+          modal.classList.remove("open");
+          document.getElementById("confirm-yes").onclick = null;
+          document.getElementById("confirm-no").onclick = null;
+          resolve(val);
+        };
+        document.getElementById("confirm-yes").onclick = () => cleanup(true);
+        document.getElementById("confirm-no").onclick = () => cleanup(false);
+      });
+    }
+
+    // ——— Mock locale (fallback) ———
+    function buildMockPayload(prompt) {
+      const q = prompt.toLowerCase();
+      const trace_id = `tr_${Date.now().toString().slice(-8)}`;
+      if (q.includes("check-in") || q.includes("sonno") || q.includes("bio") || q.includes("energia") || q.includes("benessere")) {
+        return {
+          trace_id, primary_app: "bio", secondary_apps: [], confidence: 0.94,
+          reply: { text: "Check-in bio pronto. Conferma prima di salvare il riepilogo.", language: "it", tone: "neutral" },
+          actions: [{ id: "a1", app: "bio", tool: "log_checkin", params: { focus: "sleep_energy" }, requires_confirmation: true }],
+          handoff: { target_app: "bio", route: "/bio/?checkin=1", context_keys: ["checkin_focus"] },
+          privacy: { contains_sensitive_bio: true, persist_memory: !privateMode },
+          source: "mock"
+        };
+      }
+      if (q.includes("quiz") || q.includes("matematica") || q.includes("vortex") || q.includes("studio") || q.includes("mappa")) {
+        return {
+          trace_id, primary_app: "vortex", secondary_apps: [], confidence: 0.92,
+          reply: { text: "Preparato un quiz lampo e una mappa su Vortex.", language: "it", tone: "coach" },
+          actions: [{ id: "a1", app: "vortex", tool: "create_quiz", params: { subject: "math", count: 5 }, requires_confirmation: false }],
+          handoff: { target_app: "vortex", route: "/vortex/?lab=math", context_keys: ["subject"] },
+          privacy: { contains_sensitive_bio: false, persist_memory: !privateMode },
+          source: "mock"
+        };
+      }
+      if (q.includes("outfit") || q.includes("vestiti") || q.includes("stylista") || q.includes("trucco")) {
+        return {
+          trace_id, primary_app: "stylista", secondary_apps: [], confidence: 0.90,
+          reply: { text: "Suggerimento outfit pronto su Stylista.", language: "it", tone: "neutral" },
+          actions: [{ id: "a1", app: "stylista", tool: "suggest_outfit", params: { occasion: "general" }, requires_confirmation: false }],
+          handoff: { target_app: "stylista", route: "/stylista/?mode=suggest", context_keys: ["occasion"] },
+          privacy: { contains_sensitive_bio: false, persist_memory: !privateMode },
+          source: "mock"
+        };
+      }
+      return {
+        trace_id, primary_app: "neura", secondary_apps: ["stylista"], confidence: 0.91,
+        reply: { text: "Sessione inglese su Neura + outfit a strati su Stylista.", language: "it", tone: "neutral" },
+        actions: [
+          { id: "a1", app: "neura", tool: "start_roleplay", params: { scenario: "airport_checkin" }, requires_confirmation: false },
+          { id: "a2", app: "stylista", tool: "suggest_outfit", params: { occasion: "travel_airport" }, requires_confirmation: false }
+        ],
+        handoff: { target_app: "neura", route: "/neura/?session=airport_checkin", context_keys: ["trip_scenario"] },
+        privacy: { contains_sensitive_bio: false, persist_memory: !privateMode },
+        source: "mock"
+      };
+    }
+
+    // ——— Chiamata al Worker ———
+    async function callWorker(prompt) {
+      const base = document.getElementById("worker-url").value.replace(/\/$/, "");
+      const token = document.getElementById("worker-token").value.trim();
+      const model = document.getElementById("worker-model").value;
+
+      if (!token) throw new Error("Token mancante");
+
+      const body = {
+        model: model,
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: prompt }
+        ],
+        temperature: 0.3,
+        max_tokens: 600
+      };
+
+      const res = await fetch(`${base}/v1/chat/completions`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify(body)
+      });
+
+      const text = await res.text();
+      let data;
+      try { data = JSON.parse(text); } catch { data = { raw: text }; }
+
+      if (!res.ok) {
+        const msg = data?.error?.message || data?.message || `HTTP ${res.status}`;
+        throw new Error(msg);
+      }
+
+      // Estrae il contenuto della risposta (formato OpenAI-compatible)
+      const content =
+        data?.choices?.[0]?.message?.content ||
+        data?.choices?.[0]?.text ||
+        data?.reply ||
+        data?.content ||
+        (typeof data === "string" ? data : JSON.stringify(data));
+
+      // Prova a parsare come JSON di orchestrazione
+      let parsed = null;
+      try {
+        const cleaned = content.replace(/```json\s*/gi, "").replace(/```/g, "").trim();
+        parsed = JSON.parse(cleaned);
+      } catch (e) {
+        // non è JSON → usiamo il testo grezzo come reply
+      }
+
+      if (parsed && parsed.primary_app) {
+        return {
+          trace_id: `wk_${Date.now().toString().slice(-8)}`,
+          primary_app: parsed.primary_app,
+          reply: { text: parsed.reply || content, language: "it" },
+          actions: parsed.actions || [],
+          handoff: parsed.handoff || { target_app: parsed.primary_app, route: `/${parsed.primary_app}/`, context_keys: [] },
+          source: "worker",
+          raw: data
+        };
+      }
+
+      // Fallback: risposta testuale libera
+      return {
+        trace_id: `wk_${Date.now().toString().slice(-8)}`,
+        primary_app: "hub",
+        reply: { text: content, language: "it" },
+        actions: [],
+        handoff: { target_app: "hub", route: "/hub/", context_keys: [] },
+        source: "worker-text",
+        raw: data
+      };
+    }
+
+    async function testWorker() {
+      workerStatus.textContent = "Test in corso…";
+      workerStatus.className = "worker-status";
+      try {
+        const base = document.getElementById("worker-url").value.replace(/\/$/, "");
+        // Prima prova health (no auth)
+        const h = await fetch(`${base}/health`);
+        const hj = await h.json();
+        if (!hj.ok) throw new Error("Health non ok");
+
+        const token = document.getElementById("worker-token").value.trim();
+        if (!token) {
+          workerStatus.textContent = "Health OK — inserisci Token";
+          workerStatus.className = "worker-status";
+          workerOk = false;
+          logVoice("Worker raggiungibile. Inserisci il Token per usarlo.");
+          return;
+        }
+
+        // Prova una chiamata minima
+        await callWorker("Rispondi solo con la parola OK");
+        workerOk = true;
+        workerStatus.textContent = "Worker OK";
+        workerStatus.className = "worker-status ok";
+        logVoice("Worker autenticato e funzionante.");
+      } catch (e) {
+        workerOk = false;
+        workerStatus.textContent = "Errore: " + e.message;
+        workerStatus.className = "worker-status err";
+        logVoice("Test Worker fallito: " + e.message);
+      }
+    }
+
+    async function runOrchestrator(prompt, fromVoice = false) {
+      let payload;
+      const wantWorker = useWorkerChk.checked && document.getElementById("worker-token").value.trim();
+
+      if (wantWorker) {
+        try {
+          logVoice("Chiamo il Worker…");
+          payload = await callWorker(prompt);
+          workerOk = true;
+          workerStatus.textContent = "Worker OK";
+          workerStatus.className = "worker-status ok";
+        } catch (e) {
+          logVoice("Worker fallito (" + e.message + "), uso mock locale.");
+          workerStatus.textContent = "Fallback mock: " + e.message;
+          workerStatus.className = "worker-status err";
+          payload = buildMockPayload(prompt);
+        }
+      } else {
+        payload = buildMockPayload(prompt);
+      }
+
+      // Normalizza reply
+      if (typeof payload.reply === "string") {
+        payload.reply = { text: payload.reply, language: "it" };
+      }
+
+      lastPayload = payload;
+      lastReplyText = payload.reply?.text || "";
+      jsonBox.textContent = JSON.stringify(payload, null, 2);
+      traceBox.textContent = `trace_id: ${payload.trace_id}
+primary: ${payload.primary_app}
+source: ${payload.source || "?"}
+from: ${fromVoice ? "voice" : "text"}`;
+
+      const rendered = [];
+      for (const act of (payload.actions || [])) {
+        let status = "queued";
+        if (act.requires_confirmation) {
+          const ok = await askConfirm(`Consentire l'azione ${act.app}.${act.tool}?`);
+          status = ok ? "approved" : "skipped";
+        }
+        rendered.push(`<div class="act-item ${act.requires_confirmation ? "warn" : ""}"><strong>${act.app}.${act.tool}</strong><br/>stato: ${status}</div>`);
+      }
+      actionsBox.innerHTML = rendered.length ? rendered.join("") : "Nessuna azione";
+
+      setApp(payload.handoff?.target_app || payload.primary_app || "hub");
+      renderChips();
+
+      if (fromVoice || voiceEnabled) {
+        speak(payload.reply?.text || "");
+      }
+    }
+
+    // ——— Voice recognition ———
+    function extractCommand(transcript) {
+      const wake = getWakeWord();
+      const norm = normalize(transcript);
+      if (!norm.includes(wake)) return null;
+      const idx = norm.indexOf(wake);
+      let cmd = norm.slice(idx + wake.length).trim();
+      cmd = cmd.replace(/^(ehi|hey|ok)\s+/i, "").trim();
+      return cmd || null;
+    }
+
+    function startRecognition() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        logVoice("Web Speech API non supportata. Usa Chrome o Edge.");
+        setVoiceUI("error");
+        voiceEnabled = false;
+        voiceToggle.textContent = "Microfono: Off";
+        voiceToggle.classList.remove("active-voice");
+        return;
+      }
+
+      if (recognition) {
+        try { recognition.stop(); } catch (e) {}
+      }
+
+      recognition = new SpeechRecognition();
+      recognition.lang = "it-IT";
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+
+      recognition.onstart = () => {
+        isListeningForWake = true;
+        isListeningForCommand = false;
+        setVoiceUI("listening");
+        logVoice("Ascolto attivo. Di' «" + (wakeWordInput.value || "Ehi, Vortex") + "».");
+      };
+
+      recognition.onresult = (event) => {
+        let interim = "";
+        let finalText = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const res = event.results[i];
+          if (res.isFinal) finalText += res[0].transcript;
+          else interim += res[0].transcript;
+        }
+        const full = (finalText || interim).trim();
+        if (!full) return;
+
+        if (isListeningForCommand) {
+          if (finalText) {
+            clearTimeout(commandTimeout);
+            const cmd = finalText.trim();
+            logVoice("Comando ricevuto: «" + cmd + "»");
+            isListeningForCommand = false;
+            setVoiceUI("listening");
+            document.getElementById("prompt-input").value = cmd;
+            runOrchestrator(cmd, true);
+          }
+          return;
+        }
+
+        const cmd = extractCommand(full);
+        if (cmd !== null) {
+          if (cmd.length > 1) {
+            logVoice("Attivato + comando: «" + cmd + "»");
+            document.getElementById("prompt-input").value = cmd;
+            runOrchestrator(cmd, true);
+          } else {
+            logVoice("Wake word rilevata. Ascolto il comando…");
+            isListeningForCommand = true;
+            setVoiceUI("active");
+            speak("Ti ascolto");
+            clearTimeout(commandTimeout);
+            commandTimeout = setTimeout(() => {
+              if (isListeningForCommand) {
+                isListeningForCommand = false;
+                setVoiceUI("listening");
+                logVoice("Timeout comando. Torno in ascolto della wake word.");
+              }
+            }, 8000);
+          }
+        }
+      };
+
+      recognition.onerror = (event) => {
+        if (event.error === "not-allowed") {
+          logVoice("Permesso microfono negato.");
+          setVoiceUI("error");
+          stopVoice();
+        } else if (event.error !== "no-speech") {
+          logVoice("Errore riconoscimento: " + event.error);
+        }
+      };
+
+      recognition.onend = () => {
+        if (voiceEnabled) {
+          try { recognition.start(); } catch (e) {}
+        } else {
+          setVoiceUI("idle");
+        }
+      };
+
+      try {
+        recognition.start();
+      } catch (e) {
+        logVoice("Impossibile avviare il riconoscimento.");
+        setVoiceUI("error");
+      }
+    }
+
+    function stopVoice() {
+      voiceEnabled = false;
+      isListeningForWake = false;
+      isListeningForCommand = false;
+      clearTimeout(commandTimeout);
+      if (recognition) {
+        try { recognition.stop(); } catch (e) {}
+        recognition = null;
+      }
+      voiceToggle.textContent = "Microfono: Off";
+      voiceToggle.classList.remove("active-voice");
+      setVoiceUI("idle");
+      logVoice("Ascolto disattivato.");
+    }
+
+    function toggleVoice() {
+      if (voiceEnabled) {
+        stopVoice();
+      } else {
+        voiceEnabled = true;
+        voiceToggle.textContent = "Microfono: On";
+        voiceToggle.classList.add("active-voice");
+        startRecognition();
+      }
+    }
+
+    // ——— Eventi ———
+    document.querySelectorAll(".rail button").forEach((b) => b.addEventListener("click", () => setApp(b.dataset.app)));
+    document.getElementById("composer").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = document.getElementById("prompt-input").value.trim();
+      if (val) runOrchestrator(val, false);
+    });
+    privacyBtn.addEventListener("click", () => {
+      privateMode = !privateMode;
+      privacyBtn.textContent = privateMode ? "Privacy: Stretta" : "Privacy: Standard";
+      renderChips();
+    });
+    voiceToggle.addEventListener("click", toggleVoice);
+    document.getElementById("speak-last").addEventListener("click", () => {
+      if (lastReplyText) speak(lastReplyText);
+    });
+    document.getElementById("test-worker").addEventListener("click", testWorker);
+    wakeWordInput.addEventListener("change", () => {
+      logVoice("Wake word aggiornata: «" + wakeWordInput.value + "»");
+    });
+
+    // Salva token in sessionStorage (non localStorage per privacy)
+    const tokenInput = document.getElementById("worker-token");
+    tokenInput.value = sessionStorage.getItem("vortex_token") || "";
+    tokenInput.addEventListener("change", () => {
+      sessionStorage.setItem("vortex_token", tokenInput.value);
+    });
+
+    setApp("hub");
+    renderChips();
+
+    if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) {
+      logVoice("Questo browser non supporta il riconoscimento vocale. Usa Chrome o Edge.");
+    }
+
+    // Auto-test health all'avvio
+    (async () => {
+      try {
+        const base = document.getElementById("worker-url").value.replace(/\/$/, "");
+        const h = await fetch(`${base}/health`);
+        const j = await h.json();
+        if (j.ok) {
+          workerStatus.textContent = "Health OK — inserisci Token";
+          logVoice("Worker raggiungibile (Vortex Study AI v" + (j.version || "?") + ").");
+        }
+      } catch (e) {
+        workerStatus.textContent = "Worker non raggiungibile";
+        workerStatus.className = "worker-status err";
+      }
+    })();
+  </script>
+</body>
+</html>
