@@ -771,6 +771,67 @@
       #settings-toggle { display: none !important; }
     }
 
+  
+    /* Home layout refinements */
+    .home-hero {
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .jarvis-reply {
+      border-radius: 18px !important;
+    }
+    .search-bar {
+      display: flex; gap: 8px; align-items: center;
+      padding: 10px 12px;
+      border-radius: 14px;
+    }
+    .search-bar input {
+      flex: 1; height: 40px; border-radius: 10px;
+      border: 1px solid var(--edge, rgba(255,246,237,0.12));
+      background: rgba(0,0,0,0.35); color: var(--fog, #fff6ed);
+      padding: 0 12px; font-size: 14px;
+      font-family: var(--font-d, system-ui);
+    }
+    .quick-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .quick-card {
+      text-align: left;
+      padding: 14px;
+      border-radius: 16px;
+      border: 1px solid var(--edge, rgba(255,246,237,0.12));
+      background: rgba(0,0,0,0.28);
+      color: var(--fog, #fff6ed);
+      cursor: pointer;
+      font-family: var(--font-d, system-ui);
+      transition: transform .15s, border-color .2s;
+    }
+    .quick-card:hover { transform: translateY(-2px); border-color: rgba(61,231,255,0.35); }
+    .quick-card strong { display: block; font-size: 14px; margin-bottom: 4px; }
+    .quick-card span { font-size: 12px; color: var(--fog-dim, rgba(255,246,237,0.55)); line-height: 1.35; }
+
+    .update-banner {
+      display: none;
+      align-items: center; justify-content: space-between; gap: 10px;
+      margin: 0 0 10px; padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(214,255,74,0.12);
+      border: 1px solid rgba(214,255,74,0.35);
+      color: var(--acid, #d6ff4a);
+      font-size: 13px;
+    }
+    .update-banner.show { display: flex; }
+    .update-banner button {
+      border: none; border-radius: 999px; padding: 8px 12px;
+      background: var(--acid, #d6ff4a); color: #111; font-weight: 700; cursor: pointer;
+    }
+
+    @media (max-width: 980px) {
+      .quick-grid { grid-template-columns: 1fr 1fr; }
+      .search-bar { padding: 8px 0; background: transparent; border: none; }
+    }
+
   </style>
 </head>
 <body>
@@ -810,6 +871,10 @@
     </aside>
 
     <main class="stage">
+      <div class="update-banner" id="update-banner">
+        <span>Nuova versione disponibile</span>
+        <button type="button" id="btn-update-now">Aggiorna</button>
+      </div>
       <div class="worker-bar panel">
         <label>Worker</label>
         <input id="worker-url" type="text" value="https://bitter-lab-755f.vortexdigitalinnovation.workers.dev" />
@@ -829,6 +894,7 @@
         <label for="wake-word">Wake word</label>
         <input id="wake-word" type="text" value="Ehi, Vortex" maxlength="40" style="width:140px" />
         <span class="voice-status" id="voice-status">Inattivo</span>
+        <span id="heard-line" style="font-family:var(--font-m);font-size:11px;color:var(--cyan);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Udito: —</span>
         <button class="pill" id="speak-last" type="button">Ripeti</button>
         <button class="pill" id="sfx-toggle" type="button">Suoni · On</button>
         <label style="display:flex;align-items:center;gap:6px;text-transform:none;letter-spacing:0;font-size:12px;font-weight:500">
@@ -1247,11 +1313,20 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
       u.lang = "it-IT";
       u.rate = 0.98;
       u.pitch = 0.92;
+      // reduce mic picking up Jarvis voice
+      const wasCmd = isListeningForCommand;
+      try { if (recognition) recognition.stop(); } catch(e) {}
+
       // Prefer a calmer Italian voice if available
       const voices = window.speechSynthesis.getVoices() || [];
       const preferred = voices.find(v => /it[-_]?IT/i.test(v.lang) && /male|uomo|luca|diego|pietro|stefano|google/i.test(v.name))
         || voices.find(v => /it[-_]?IT/i.test(v.lang));
       if (preferred) u.voice = preferred;
+      u.onend = () => {
+        if (voiceEnabled && recognition) {
+          setTimeout(() => { try { recognition.start(); } catch(e) {} }, 200);
+        }
+      };
       window.speechSynthesis.speak(u);
       lastReplyText = text;
     }
@@ -1291,7 +1366,9 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
       activePill.textContent = `app · ${app}`;
       document.querySelectorAll(".rail button").forEach((b) => b.classList.toggle("active", b.dataset.app === app));
       const meta = APP_META[app] || APP_META.hub;
-      const replyText = lastPayload ? (lastPayload.reply?.text || lastPayload.reply || "—") : "In ascolto. Usi un preset, scriva un comando oppure dica «Ehi, Vortex».";
+      const replyText = lastPayload
+        ? (lastPayload.reply?.text || lastPayload.reply || "—")
+        : "Sistemi operativi. Usi la ricerca, un comando rapido, oppure dica «Ehi, Vortex».";
       const handoffText = lastPayload?.handoff ? `${lastPayload.handoff.target_app} → ${lastPayload.handoff.route}` : "In attesa";
       const src = lastPayload?.source || "—";
 
@@ -1299,25 +1376,71 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
       void stageCard.offsetWidth;
       stageCard.classList.add("swap");
 
+      const quick = [
+        { title: "Taglio / look", desc: "Apri Stylista", prompt: "Vorrei provare un taglio" },
+        { title: "Studio rapido", desc: "Quiz su Vortex", prompt: "Crea un quiz rapido di matematica" },
+        { title: "Check-in Bio", desc: "Sonno ed energia", prompt: "Registra un check-in di sonno ed energia" },
+        { title: "Inglese", desc: "Sessione Neura", prompt: "Ripasso inglese aeroporto" },
+      ];
+
+      const quickHtml = quick.map(q =>
+        `<button type="button" class="quick-card" data-prompt="${q.prompt.replace(/"/g, "&quot;")}">
+          <strong>${q.title}</strong><span>${q.desc}</span>
+        </button>`
+      ).join("");
+
       stageCard.innerHTML = `
-        <div class="app-preview-head">
-          <div>
-            <h1>${meta.title}</h1>
-            <small>${meta.scope}</small>
+        <div class="home-hero">
+          <div class="app-preview-head">
+            <div>
+              <h1>${app === "hub" ? "JARVIS" : meta.title}</h1>
+              <small>${app === "hub" ? "Super AI Hub · Orchestrator" : meta.scope}</small>
+            </div>
+            <span class="status">${lastPayload ? "pronto" : "online"}</span>
           </div>
-          <span class="status">${lastPayload ? "pronto" : "in attesa"}</span>
-        </div>
-        <div class="mini jarvis-reply" style="margin:12px 0 14px;padding:16px;border-color:rgba(61,231,255,0.4);background:rgba(61,231,255,0.08)">
-          <h3 style="color:var(--cyan)">JARVIS</h3>
-          <p style="font-size:17px;line-height:1.5;margin:0">${replyText}</p>
-        </div>
-        <p style="color:var(--fog-dim);font-size:13px;margin:0 0 12px">${meta.desc}</p>
-        <div class="grid-2">
-          <div class="mini"><h3>Destinazione</h3><p>${handoffText}</p></div>
-          <div class="mini"><h3>Sorgente</h3><p>${src}</p></div>
+
+          <div class="mini jarvis-reply" style="padding:16px;border-color:rgba(61,231,255,0.4);background:rgba(61,231,255,0.08)">
+            <h3 style="color:var(--cyan)">Messaggio</h3>
+            <p style="font-size:17px;line-height:1.5;margin:0">${replyText}</p>
+          </div>
+
+          <div class="search-bar panel" style="padding:8px">
+            <input id="home-search" type="search" placeholder="Cerca comando… es. taglio, quiz, inglese" />
+            <button class="pill" type="button" id="home-search-go">Cerca</button>
+          </div>
+
+          <div>
+            <div style="font-size:10px;letter-spacing:0.16em;text-transform:uppercase;color:var(--fog-dim);margin:4px 0 8px;font-weight:700">Comandi rapidi</div>
+            <div class="quick-grid">${quickHtml}</div>
+          </div>
+
+          ${lastPayload ? `<div class="grid-2">
+            <div class="mini"><h3>Destinazione</h3><p>${handoffText}</p></div>
+            <div class="mini"><h3>Sorgente</h3><p>${src}</p></div>
+          </div>` : ""}
         </div>
       `;
+
+      // Wire quick cards + search
+      stageCard.querySelectorAll(".quick-card").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const pr = btn.getAttribute("data-prompt") || "";
+          document.getElementById("prompt-input").value = pr;
+          runOrchestrator(pr, false);
+        });
+      });
+      const runSearch = () => {
+        const q = (document.getElementById("home-search")?.value || "").trim();
+        if (!q) return;
+        document.getElementById("prompt-input").value = q;
+        runOrchestrator(q, false);
+      };
+      document.getElementById("home-search-go")?.addEventListener("click", runSearch);
+      document.getElementById("home-search")?.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); runSearch(); }
+      });
     }
+
 
     function askConfirm(message) {
       return new Promise((resolve) => {
@@ -1561,14 +1684,49 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
     }
 
     function extractCommand(transcript) {
-      const wake = getWakeWord();
+      const wake = getWakeWord(); // normalized
       const norm = normalize(transcript);
-      if (!norm.includes(wake)) return null;
-      const idx = norm.indexOf(wake);
-      let cmd = norm.slice(idx + wake.length).trim();
-      cmd = cmd.replace(/^(ehi|hey|ok)\s+/i, "").trim();
-      return cmd || null;
+      if (!norm) return null;
+
+      // Fuzzy wake variants (STT often mishears)
+      const wakes = new Set([wake, "ehi vortex", "hey vortex", "ei vortex", "ahi vortex", "ok vortex", "vortex"]);
+      // Also allow partial: if transcript contains "vortex"
+      let foundAt = -1;
+      let foundLen = 0;
+      for (const w of wakes) {
+        const i = norm.indexOf(w);
+        if (i >= 0 && (foundAt < 0 || i < foundAt)) {
+          foundAt = i;
+          foundLen = w.length;
+        }
+      }
+      if (foundAt < 0 && norm.includes("vortex")) {
+        foundAt = norm.indexOf("vortex");
+        foundLen = 6;
+        // include optional ehi/hey before
+        const before = norm.slice(Math.max(0, foundAt - 4), foundAt).trim();
+        if (before.endsWith("ehi") || before.endsWith("hey") || before.endsWith("ei")) {
+          foundAt = norm.lastIndexOf(before.split(" ").pop(), foundAt);
+        }
+      }
+      if (foundAt < 0) return null;
+      let cmd = norm.slice(foundAt + foundLen).trim();
+      cmd = cmd.replace(/^(ehi|hey|ok|vortex)\s+/i, "").trim();
+      return cmd; // may be empty string → means wake only
     }
+
+    function showHeard(text, mode) {
+      const el = document.getElementById("heard-line");
+      if (el) {
+        el.textContent = (mode ? "[" + mode + "] " : "") + text;
+        return;
+      }
+      // inject under voice status area if missing — update voice-status title
+      if (voiceStatus) voiceStatus.title = text;
+      logVoice("Udito: «" + text + "»");
+    }
+
+    let micGreeted = false;
 
     function startRecognition() {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1582,72 +1740,105 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
       }
 
       if (recognition) {
-        try { recognition.stop(); } catch (e) {}
+        try { recognition.onend = null; recognition.stop(); } catch (e) {}
       }
 
       recognition = new SpeechRecognition();
       recognition.lang = "it-IT";
       recognition.continuous = true;
       recognition.interimResults = true;
-      recognition.maxAlternatives = 1;
+      recognition.maxAlternatives = 3;
 
       recognition.onstart = () => {
         isListeningForWake = true;
-        isListeningForCommand = false;
-        setVoiceUI("listening");
-        logVoice("Sistemi in ascolto. Wake word: «" + (wakeWordInput.value || "Ehi, Vortex") + "».");
-        try { SFX.listenOpen(); } catch(e) {}
-        speak("In ascolto.");
+        setVoiceUI(isListeningForCommand ? "active" : "listening");
+        if (!micGreeted) {
+          micGreeted = true;
+          logVoice("Sistemi in ascolto. Dica «" + (wakeWordInput.value || "Ehi, Vortex") + "» poi il comando.");
+          try { SFX.listenOpen(); } catch(e) {}
+          // short beep only — avoid long TTS that blocks STT
+          try { SFX.commandAck(); } catch(e) {}
+        }
       };
 
       recognition.onresult = (event) => {
         let interim = "";
         let finalText = "";
+        let bestFinal = "";
         for (let i = event.resultIndex; i < event.results.length; i++) {
           const res = event.results[i];
-          if (res.isFinal) finalText += res[0].transcript;
-          else interim += res[0].transcript;
+          const t = res[0].transcript;
+          if (res.isFinal) {
+            finalText += t;
+            // pick highest confidence among alternatives if present
+            let best = t;
+            let bestScore = res[0].confidence || 0;
+            for (let a = 1; a < res.length; a++) {
+              if ((res[a].confidence || 0) > bestScore) {
+                bestScore = res[a].confidence;
+                best = res[a].transcript;
+              }
+            }
+            bestFinal += best;
+          } else {
+            interim += t;
+          }
         }
-        const full = (finalText || interim).trim();
-        if (!full) return;
+        const heard = (finalText || interim).trim();
+        if (heard) showHeard(heard, isListeningForCommand ? "comando" : "ascolto");
 
+        // While waiting for command after wake word
         if (isListeningForCommand) {
-          if (finalText) {
+          if (finalText.trim()) {
             clearTimeout(commandTimeout);
-            const cmd = finalText.trim();
+            let cmd = (bestFinal || finalText).trim();
+            // strip accidental wake word repeats
+            const stripped = extractCommand(cmd);
+            if (stripped !== null) cmd = stripped || cmd;
+            if (cmd.length < 2) return;
             logVoice("Comando ricevuto: «" + cmd + "»");
             try { SFX.commandAck(); } catch(e) {}
             isListeningForCommand = false;
             setVoiceUI("listening");
             document.getElementById("prompt-input").value = cmd;
+            // pause recognition while speaking reply
+            try { recognition.stop(); } catch(e) {}
             runOrchestrator(cmd, true);
           }
           return;
         }
 
-        const cmd = extractCommand(full);
-        if (cmd !== null) {
-          if (cmd.length > 1) {
-            logVoice("Attivato + comando: «" + cmd + "»");
-            try { SFX.wakeChime(); SFX.commandAck(); } catch(e) {}
-            document.getElementById("prompt-input").value = cmd;
-            runOrchestrator(cmd, true);
-          } else {
-            logVoice("Wake word rilevata. Ascolto il comando…");
-            spawnParticles(24);
-            try { SFX.wakeChime(); } catch(e) {}
-            isListeningForCommand = true;
-            setVoiceUI("active");
-            speak("Sì?");
-            clearTimeout(commandTimeout);
-            commandTimeout = setTimeout(() => {
-              if (isListeningForCommand) {
-                isListeningForCommand = false;
-                setVoiceUI("listening");
-                logVoice("Timeout comando. Torno in ascolto della wake word.");
-              }
-            }, 8000);
-          }
+        // Wake word path — only on final results to reduce false triggers
+        if (!finalText.trim()) return;
+        const phrase = (bestFinal || finalText).trim();
+        const cmd = extractCommand(phrase);
+        if (cmd === null) {
+          // No wake word: ignore (avoid reacting to ambient speech)
+          return;
+        }
+        if (cmd.length > 1) {
+          logVoice("Attivato + comando: «" + cmd + "»");
+          try { SFX.wakeChime(); SFX.commandAck(); } catch(e) {}
+          document.getElementById("prompt-input").value = cmd;
+          try { recognition.stop(); } catch(e) {}
+          runOrchestrator(cmd, true);
+        } else {
+          logVoice("Wake word rilevata. Parli pure il comando…");
+          spawnParticles(18);
+          try { SFX.wakeChime(); } catch(e) {}
+          isListeningForCommand = true;
+          setVoiceUI("active");
+          // Avoid TTS "Sì?" overlapping the next command — use SFX only
+          try { SFX.commandAck(); } catch(e) {}
+          clearTimeout(commandTimeout);
+          commandTimeout = setTimeout(() => {
+            if (isListeningForCommand) {
+              isListeningForCommand = false;
+              setVoiceUI("listening");
+              logVoice("Nessun comando ricevuto. Ancora in ascolto della wake word.");
+              showHeard("(in attesa di Ehi, Vortex)", "ascolto");
+            }
+          }, 10000);
         }
       };
 
@@ -1657,6 +1848,8 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
           setVoiceUI("error");
           try { SFX.error(); } catch(e) {}
           stopVoice();
+        } else if (event.error === "aborted") {
+          // ignore
         } else if (event.error !== "no-speech") {
           logVoice("Errore riconoscimento: " + event.error);
         }
@@ -1664,7 +1857,11 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
 
       recognition.onend = () => {
         if (voiceEnabled) {
-          try { recognition.start(); } catch (e) {}
+          // restart quietly
+          setTimeout(() => {
+            if (!voiceEnabled) return;
+            try { recognition.start(); } catch (e) {}
+          }, 250);
         } else {
           setVoiceUI("idle");
         }
@@ -1680,6 +1877,7 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
 
     function stopVoice() {
       voiceEnabled = false;
+      micGreeted = false;
       isListeningForWake = false;
       isListeningForCommand = false;
       clearTimeout(commandTimeout);
@@ -1772,12 +1970,64 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
     })();
 
     if ("serviceWorker" in navigator) {
+      let refreshing = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (refreshing) return;
+        refreshing = true;
+        location.reload();
+      });
+
       window.addEventListener("load", () => {
         navigator.serviceWorker.register("./sw.js").then((reg) => {
-          logVoice("PWA pronta (service worker attivo).");
+          logVoice("PWA pronta.");
+          if (!sessionStorage.getItem("jarvis_booted")) {
+            sessionStorage.setItem("jarvis_booted", "1");
+            setTimeout(() => speak("Super AI Hub online. Tutti i sistemi operativi."), 600);
+          }
+          // Check updates immediately and every 60s
+          const check = () => reg.update().catch(() => {});
+          check();
+          setInterval(check, 60000);
+          reg.addEventListener("updatefound", () => {
+            const nw = reg.installing;
+            if (!nw) return;
+            nw.addEventListener("statechange", () => {
+              if (nw.state === "installed" && navigator.serviceWorker.controller) {
+                const ban = document.getElementById("update-banner");
+                if (ban) ban.classList.add("show");
+                logVoice("Nuova versione pronta.");
+              }
+            });
+          });
         }).catch(() => {});
       });
+
+      document.getElementById("btn-update-now")?.addEventListener("click", () => {
+        const regPromise = navigator.serviceWorker.getRegistration();
+        regPromise.then((reg) => {
+          if (reg?.waiting) reg.waiting.postMessage("SKIP_WAITING");
+          else location.reload();
+        });
+      });
+
+      document.getElementById("btn-clear-cache")?.addEventListener("click", async () => {
+        try {
+          if (navigator.serviceWorker.controller) {
+            navigator.serviceWorker.controller.postMessage("CLEAR_CACHE");
+          }
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+          // also clear session token? keep token
+          logVoice("Cache svuotata. Ricarico…");
+          speak("Cache svuotata. Aggiorno l'interfaccia.");
+          setTimeout(() => location.reload(true), 600);
+        } catch (e) {
+          logVoice("Errore svuota cache: " + e.message);
+          location.reload();
+        }
+      });
     }
+
 
     let deferredPrompt = null;
     window.addEventListener("beforeinstallprompt", (e) => {

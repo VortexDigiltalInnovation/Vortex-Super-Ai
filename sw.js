@@ -1,5 +1,5 @@
-/* Super AI Hub — Service Worker */
-const CACHE = "super-ai-hub-v8";
+/* Super AI Hub — Service Worker v10 */
+const CACHE = "super-ai-hub-v10";
 const ASSETS = [
   "./",
   "./index.html",
@@ -24,23 +24,57 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+self.addEventListener("message", (event) => {
+  if (event.data === "SKIP_WAITING") self.skipWaiting();
+  if (event.data === "CLEAR_CACHE") {
+    event.waitUntil(
+      caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))).then(() => {
+        if (event.source) event.source.postMessage({ type: "CACHE_CLEARED" });
+      })
+    );
+  }
+});
+
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
 
-  // Non cacheare chiamate al Worker / API esterne
+  // API / worker: network only
   if (
     url.hostname.includes("workers.dev") ||
     url.pathname.includes("/v1/") ||
     event.request.method !== "GET"
   ) {
-    return; // network only
+    return;
   }
 
+  // HTML: network-first so updates land quickly
+  const isHTML =
+    event.request.mode === "navigate" ||
+    (event.request.headers.get("accept") || "").includes("text/html") ||
+    url.pathname.endsWith(".html") ||
+    url.pathname.endsWith("/");
+
+  if (isHTML) {
+    event.respondWith(
+      fetch(event.request)
+        .then((res) => {
+          if (res && res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE).then((c) => c.put(event.request, clone));
+          }
+          return res;
+        })
+        .catch(() => caches.match(event.request).then((r) => r || caches.match("./index.html")))
+    );
+    return;
+  }
+
+  // Static: cache-first, refresh in background
   event.respondWith(
     caches.match(event.request).then((cached) => {
       const fetched = fetch(event.request)
         .then((res) => {
-          if (res && res.ok && event.request.method === "GET") {
+          if (res && res.ok) {
             const clone = res.clone();
             caches.open(CACHE).then((c) => c.put(event.request, clone));
           }
