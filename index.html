@@ -818,7 +818,7 @@
   <div class="shell">
     <div class="brand-wrap">
       <div class="mark" id="status-dot"><img src="logo.jpg" alt="Super AI Hub" /></div>
-      <div class="brand-label">Vortex Hub</div>
+      <div class="brand-label">JARVIS · Hub</div>
     </div>
 
     <header class="top">
@@ -912,21 +912,26 @@
       { label: "Benessere · Bio", prompt: "Registra un check-in rapido di sonno ed energia", scenario: "bio" },
     ];
 
-    const SYSTEM_PROMPT = `Sei l'orchestratore del Super AI Hub. Rispondi sempre in italiano, in modo breve e chiaro.
-Le app disponibili sono:
-- bio: benessere, sonno, energia, check-in
-- vortex: studio, quiz, matematica, mappe concettuali
-- stylista: outfit, vestiti, trucco
-- neura: lingue, inglese, roleplay, conversazione
-- hub: generico
+    const SYSTEM_PROMPT = `Sei JARVIS, l'orchestratore vocale del Super AI Hub.
+Parli SEMPRE in italiano, tono calmo, preciso, leggermente ironico, da assistente di fiducia (stile Jarvis).
+Formule tipiche: "Certamente.", "Subito.", "Ho predisposto…", "Preferisce che…?", "Fatto."
+Mai verboso. 1-2 frasi massimo nella reply.
 
-Quando ricevi un comando, rispondi SOLO con un JSON valido di questo formato (niente markdown, niente testo fuori dal JSON):
+App:
+- bio: benessere, sonno, energia, check-in
+- vortex: studio, quiz, mappe, esercizi
+- stylista: outfit, taglio, capelli, look, trucco
+- neura: lingue, roleplay, conversazione
+- hub: coordinamento generico
+
+Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
 {
   "primary_app": "bio|vortex|stylista|neura|hub",
-  "reply": "testo della risposta parlata all'utente",
+  "reply": "frase breve in stile Jarvis",
   "actions": [{"app":"...","tool":"...","requires_confirmation":false}],
   "handoff": {"target_app":"...","route":"/...","context_keys":[]}
 }`;
+
 
     let activeApp = "hub";
     let privateMode = false;
@@ -1267,9 +1272,20 @@ Quando ricevi un comando, rispondi SOLO con un JSON valido di questo formato (ni
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
       u.lang = "it-IT";
-      u.rate = 1.05;
+      u.rate = 0.98;
+      u.pitch = 0.92;
+      // Prefer a calmer Italian voice if available
+      const voices = window.speechSynthesis.getVoices() || [];
+      const preferred = voices.find(v => /it[-_]?IT/i.test(v.lang) && /male|uomo|luca|diego|pietro|stefano|google/i.test(v.name))
+        || voices.find(v => /it[-_]?IT/i.test(v.lang));
+      if (preferred) u.voice = preferred;
       window.speechSynthesis.speak(u);
       lastReplyText = text;
+    }
+    // Chrome loads voices async
+    if (window.speechSynthesis) {
+      window.speechSynthesis.getVoices();
+      window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
     }
 
     function renderChips() {
@@ -1317,14 +1333,18 @@ Quando ricevi un comando, rispondi SOLO con un JSON valido di questo formato (ni
           <span class="status">handshake pronto</span>
         </div>
         <p>${meta.desc}</p>
+        <div class="mini" style="margin-bottom:12px;border-color:rgba(61,231,255,0.35)">
+          <h3>Risposta</h3>
+          <p style="font-size:16px;line-height:1.45">${replyText}</p>
+        </div>
         <div class="grid-2">
-          <div class="mini">
-            <h3>Risposta</h3>
-            <p>${replyText}</p>
-          </div>
           <div class="mini">
             <h3>Handoff</h3>
             <p>${handoffText}</p>
+          </div>
+          <div class="mini">
+            <h3>Sorgente</h3>
+            <p>${lastPayload?.source || "—"}</p>
           </div>
         </div>
       `;
@@ -1349,41 +1369,56 @@ Quando ricevi un comando, rispondi SOLO con un JSON valido di questo formato (ni
     function buildMockPayload(prompt) {
       const q = prompt.toLowerCase();
       const trace_id = `tr_${Date.now().toString().slice(-8)}`;
-      if (q.includes("check-in") || q.includes("sonno") || q.includes("bio") || q.includes("energia") || q.includes("benessere")) {
+
+      // Bio
+      if (/check[- ]?in|sonno|bio|energia|benessere|umore|stress|passi|peso/.test(q)) {
         return {
           trace_id, primary_app: "bio",
-          reply: { text: "Check-in bio pronto. Conferma prima di salvare il riepilogo.", language: "it" },
-          actions: [{ id: "a1", app: "bio", tool: "log_checkin", params: { focus: "sleep_energy" }, requires_confirmation: true }],
+          reply: { text: "Certamente. Ho predisposto un check-in su Bio. Confermi il salvataggio?", language: "it" },
+          actions: [{ id: "a1", app: "bio", tool: "log_checkin", params: { focus: "general" }, requires_confirmation: true }],
           handoff: { target_app: "bio", route: "/bio/?checkin=1", context_keys: ["checkin_focus"] },
           source: "mock"
         };
       }
-      if (q.includes("quiz") || q.includes("matematica") || q.includes("vortex") || q.includes("studio") || q.includes("mappa")) {
+      // Vortex study
+      if (/quiz|matematica|vortex|studio|mappa|compito|esame|ripasso lezione|eserciz/.test(q)) {
         return {
           trace_id, primary_app: "vortex",
-          reply: { text: "Preparato un quiz lampo e una mappa su Vortex.", language: "it" },
-          actions: [{ id: "a1", app: "vortex", tool: "create_quiz", params: { subject: "math", count: 5 }, requires_confirmation: false }],
-          handoff: { target_app: "vortex", route: "/vortex/?lab=math", context_keys: ["subject"] },
+          reply: { text: "Subito. Laboratorio di studio su Vortex pronto.", language: "it" },
+          actions: [{ id: "a1", app: "vortex", tool: "create_quiz", params: { subject: "general", count: 5 }, requires_confirmation: false }],
+          handoff: { target_app: "vortex", route: "/vortex/?lab=general", context_keys: ["subject"] },
           source: "mock"
         };
       }
-      if (q.includes("outfit") || q.includes("vestiti") || q.includes("stylista") || q.includes("trucco")) {
+      // Stylista (include taglio, capelli, look...)
+      if (/outfit|vestit|stylista|trucco|taglio|capelli|look|abiti|guardaroba|style|moda|makeup|make-up/.test(q)) {
+        const hair = /taglio|capelli/.test(q);
         return {
           trace_id, primary_app: "stylista",
-          reply: { text: "Suggerimento outfit pronto su Stylista.", language: "it" },
-          actions: [{ id: "a1", app: "stylista", tool: "suggest_outfit", params: { occasion: "general" }, requires_confirmation: false }],
-          handoff: { target_app: "stylista", route: "/stylista/?mode=suggest", context_keys: ["occasion"] },
+          reply: { text: hair
+            ? "Certamente. Stylista è online: idee per il taglio e lo stile."
+            : "Certamente. Ho aperto Stylista con suggerimenti look.", language: "it" },
+          actions: [{ id: "a1", app: "stylista", tool: hair ? "suggest_haircut" : "suggest_outfit", params: { occasion: "general" }, requires_confirmation: false }],
+          handoff: { target_app: "stylista", route: hair ? "/stylista/?mode=hair" : "/stylista/?mode=suggest", context_keys: hair ? ["hair"] : ["occasion"] },
           source: "mock"
         };
       }
+      // Neura languages
+      if (/inglese|lingua|neura|roleplay|conversazione|aeroporto|travel|francese|spagnolo|vocabol/.test(q)) {
+        return {
+          trace_id, primary_app: "neura",
+          reply: { text: "Come desidera. Sessione linguistica su Neura avviata.", language: "it" },
+          actions: [{ id: "a1", app: "neura", tool: "start_roleplay", params: { scenario: "general" }, requires_confirmation: false }],
+          handoff: { target_app: "neura", route: "/neura/?session=general", context_keys: ["lang_scenario"] },
+          source: "mock"
+        };
+      }
+      // Generic: echo understanding
       return {
-        trace_id, primary_app: "neura",
-        reply: { text: "Sessione inglese su Neura + outfit a strati su Stylista.", language: "it" },
-        actions: [
-          { id: "a1", app: "neura", tool: "start_roleplay", params: { scenario: "airport_checkin" }, requires_confirmation: false },
-          { id: "a2", app: "stylista", tool: "suggest_outfit", params: { occasion: "travel_airport" }, requires_confirmation: false }
-        ],
-        handoff: { target_app: "neura", route: "/neura/?session=airport_checkin", context_keys: ["trip_scenario"] },
+        trace_id, primary_app: "hub",
+        reply: { text: "Ricevuto: «" + prompt.slice(0, 90) + "». Preferisce Bio, Vortex, Stylista o Neura?", language: "it" },
+        actions: [],
+        handoff: { target_app: "hub", route: "/hub/", context_keys: [] },
         source: "mock"
       };
     }
@@ -1404,14 +1439,25 @@ Quando ricevi un comando, rispondi SOLO con un JSON valido di questo formato (ni
         max_tokens: 600
       };
 
-      const res = await fetch(`${base}/v1/chat/completions`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`
-        },
-        body: JSON.stringify(body)
-      });
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 25000);
+      let res;
+      try {
+        res = await fetch(`${base}/v1/chat/completions`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`
+          },
+          body: JSON.stringify(body),
+          signal: ctrl.signal
+        });
+      } catch (e) {
+        clearTimeout(timer);
+        if (e.name === "AbortError") throw new Error("Timeout Worker (25s)");
+        throw e;
+      }
+      clearTimeout(timer);
 
       const text = await res.text();
       let data;
@@ -1488,13 +1534,21 @@ Quando ricevi un comando, rispondi SOLO con un JSON valido di questo formato (ni
 
     async function runOrchestrator(prompt, fromVoice = false) {
       fireRipple(window.innerWidth * 0.42, window.innerHeight * 0.38);
+      const clean = (prompt || "").trim();
+      if (!clean) { logVoice("Prompt vuoto."); return; }
+
+      stageCard.innerHTML = `<div class="app-preview-head"><div><h1>Un momento…</h1><small>elaborazione in corso</small></div><span class="status">processing</span></div>
+        <p style="color:var(--fog-dim)">«${clean.replace(/[<>]/g,"")}»</p>
+        <div class="mini"><h3>Stato</h3><p>Analizzo la richiesta e preparo i sistemi.</p></div>`;
+      logVoice("Comando: «" + clean + "»");
+
       let payload;
       const wantWorker = useWorkerChk.checked && document.getElementById("worker-token").value.trim();
 
       if (wantWorker) {
         try {
           logVoice("Chiamo il Worker…");
-          payload = await callWorker(prompt);
+          payload = await callWorker(clean);
           workerOk = true;
           workerStatus.textContent = "Worker OK";
           workerStatus.className = "worker-status ok";
@@ -1502,10 +1556,10 @@ Quando ricevi un comando, rispondi SOLO con un JSON valido di questo formato (ni
           logVoice("Worker fallito (" + e.message + "), uso mock locale.");
           workerStatus.textContent = "Fallback mock: " + e.message;
           workerStatus.className = "worker-status err";
-          payload = buildMockPayload(prompt);
+          payload = buildMockPayload(clean);
         }
       } else {
-        payload = buildMockPayload(prompt);
+        payload = buildMockPayload(clean);
       }
 
       if (typeof payload.reply === "string") {
@@ -1513,7 +1567,8 @@ Quando ricevi un comando, rispondi SOLO con un JSON valido di questo formato (ni
       }
 
       lastPayload = payload;
-      lastReplyText = payload.reply?.text || "";
+      if (!payload.reply?.text) payload.reply = { text: "Richiesta ricevuta. Riprova con altre parole.", language: "it" };
+      lastReplyText = payload.reply.text;
       jsonBox.textContent = JSON.stringify(payload, null, 2);
       traceBox.textContent = `trace_id: ${payload.trace_id}\nprimary: ${payload.primary_app}\nsource: ${payload.source || "?"}\nfrom: ${fromVoice ? "voice" : "text"}`;
 
@@ -1532,9 +1587,8 @@ Quando ricevi un comando, rispondi SOLO con un JSON valido di questo formato (ni
       renderChips();
 
       try { SFX.resolve(); } catch(e) {}
-      if (fromVoice || voiceEnabled) {
-        speak(payload.reply?.text || "");
-      }
+      speak(payload.reply?.text || "Richiesta ricevuta.");
+      logVoice("Risposta: «" + (payload.reply?.text || "") + "»");
     }
 
     function extractCommand(transcript) {
@@ -1572,8 +1626,9 @@ Quando ricevi un comando, rispondi SOLO con un JSON valido di questo formato (ni
         isListeningForWake = true;
         isListeningForCommand = false;
         setVoiceUI("listening");
-        logVoice("Ascolto attivo. Di' «" + (wakeWordInput.value || "Ehi, Vortex") + "».");
+        logVoice("Sistemi in ascolto. Wake word: «" + (wakeWordInput.value || "Ehi, Vortex") + "».");
         try { SFX.listenOpen(); } catch(e) {}
+        speak("In ascolto.");
       };
 
       recognition.onresult = (event) => {
@@ -1614,7 +1669,7 @@ Quando ricevi un comando, rispondi SOLO con un JSON valido di questo formato (ni
             try { SFX.wakeChime(); } catch(e) {}
             isListeningForCommand = true;
             setVoiceUI("active");
-            speak("Ti ascolto");
+            speak("Sì?");
             clearTimeout(commandTimeout);
             commandTimeout = setTimeout(() => {
               if (isListeningForCommand) {
