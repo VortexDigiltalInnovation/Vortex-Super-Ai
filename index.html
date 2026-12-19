@@ -623,14 +623,19 @@
     }
 
   
-    /* ===== MOBILE CLEAR LAYOUT ===== */
+    
+    }
+
+  
+    /* ===== JARVIS MOBILE: solo ciò che serve ===== */
     @media (max-width: 980px) {
-      body { overflow-x: hidden; overflow-y: auto; }
+      body { overflow-x: hidden; overflow-y: auto !important; }
+
       .shell {
         display: flex !important;
         flex-direction: column !important;
         height: auto !important;
-        min-height: 100dvh;
+        min-height: 100dvh !important;
         grid-template-columns: none !important;
         grid-template-rows: none !important;
         grid-template-areas: none !important;
@@ -638,160 +643,128 @@
         padding: 0 !important;
       }
 
+      /* Header semplice */
       .brand-wrap {
         display: flex !important;
         flex-direction: row !important;
         align-items: center !important;
-        justify-content: space-between !important;
-        padding: 10px 12px !important;
         gap: 10px !important;
-        border-bottom: 1px solid var(--edge, rgba(255,246,237,0.12));
-        background: rgba(0,0,0,0.5);
-        position: sticky;
-        top: 0;
-        z-index: 30;
-        backdrop-filter: blur(14px);
+        padding: 12px 14px !important;
+        background: rgba(0,0,0,0.55) !important;
+        border-bottom: 1px solid rgba(255,246,237,0.1) !important;
+        position: sticky; top: 0; z-index: 40;
+        backdrop-filter: blur(16px);
       }
       .brand-label {
         writing-mode: horizontal-tb !important;
         transform: none !important;
-        letter-spacing: 0.12em !important;
-        font-size: 12px !important;
+        font-size: 13px !important;
+        letter-spacing: 0.14em !important;
       }
-      .mark {
-        width: 40px !important;
-        height: 40px !important;
-        border-radius: 12px !important;
-        animation: none !important;
-      }
+      .mark { width: 42px !important; height: 42px !important; border-radius: 12px !important; animation: none !important; }
 
       .top {
         display: flex !important;
         flex-wrap: wrap !important;
-        gap: 6px !important;
-        padding: 10px 12px 6px !important;
-        justify-content: flex-start !important;
+        gap: 8px !important;
+        padding: 10px 14px !important;
       }
-      .pill { font-size: 11px !important; padding: 8px 12px !important; }
 
+      /* App switcher orizzontale pulito */
       .rail {
         display: flex !important;
         flex-direction: row !important;
-        gap: 6px !important;
-        padding: 0 12px 10px !important;
+        gap: 8px !important;
+        padding: 0 14px 12px !important;
         overflow-x: auto !important;
         border: none !important;
         background: transparent !important;
       }
       .rail button {
         width: auto !important;
-        min-width: 56px !important;
+        min-width: 64px !important;
         height: 40px !important;
         border-radius: 12px !important;
-        font-size: 11px !important;
-        padding: 0 10px !important;
+        font-size: 12px !important;
+        font-weight: 700 !important;
+        padding: 0 12px !important;
         flex-shrink: 0 !important;
-      }
-      .rail button.active {
         transform: none !important;
         animation: none !important;
       }
-      .rail-foot { display: none !important; }
+      .rail button.active { transform: none !important; animation: none !important; }
 
       .stage {
         transform: none !important;
-        padding: 8px 12px 12px !important;
+        padding: 0 14px 12px !important;
         gap: 10px !important;
-        display: flex !important;
-        flex-direction: column !important;
       }
 
+      /* Nascondi TUTTO il debug su mobile */
+      .insp,
+      #trace-box, #actions-box, #json-box, #voice-log,
+      .insp h2 {
+        display: none !important;
+      }
+      aside.insp { display: none !important; }
+
+      /* Worker chiuso di default */
+      .settings-collapsed .worker-bar { display: none !important; }
       .worker-bar, .voice-bar {
         border-radius: 14px !important;
-        padding: 12px !important;
-        display: flex !important;
         flex-direction: column !important;
         align-items: stretch !important;
         gap: 8px !important;
+        padding: 12px !important;
       }
-      .worker-bar label, .voice-bar label {
-        font-size: 10px !important;
-        letter-spacing: 0.1em !important;
-      }
-      .worker-bar input,
-      .worker-bar select,
-      .voice-bar input {
+      .worker-bar input, .worker-bar select, .voice-bar input {
         width: 100% !important;
-        max-width: none !important;
         height: 42px !important;
-        font-size: 14px !important;
-        border-radius: 10px !important;
-      }
-      .worker-status { font-size: 12px !important; }
-
-      .ctx-bar { gap: 6px !important; }
-      .chip {
-        border-radius: 999px !important;
-        font-size: 12px !important;
-        padding: 8px 12px !important;
+        font-size: 15px !important;
       }
 
+      /* Card risposta: protagonista */
       .card {
-        border-radius: 16px !important;
-        padding: 16px !important;
-        min-height: 140px;
+        border-radius: 18px !important;
+        padding: 18px !important;
+        min-height: 180px !important;
       }
-      .card.swap { animation: none !important; }
-      .app-preview-head {
-        flex-direction: column !important;
-        align-items: flex-start !important;
-        gap: 8px !important;
-      }
+      .card .arcs, .card .orbit { display: none !important; }
       .app-preview-head h1 { font-size: 22px !important; }
-      .grid-2 { grid-template-columns: 1fr !important; gap: 10px !important; }
-      .mini { border-radius: 12px !important; padding: 12px !important; }
+      .mini p { font-size: 16px !important; line-height: 1.45 !important; }
 
-      .insp { display: none !important; }
+      .ctx-bar { display: flex !important; flex-wrap: wrap !important; gap: 6px !important; }
 
       .comp {
-        border-radius: 14px !important;
-        margin: 0 12px 14px !important;
+        margin: 0 14px 16px !important;
+        border-radius: 16px !important;
         padding: 8px !important;
         position: sticky;
-        bottom: 8px;
-        z-index: 25;
-        background: rgba(10,8,16,0.92) !important;
-        backdrop-filter: blur(12px);
+        bottom: 10px;
+        z-index: 40;
+        background: rgba(8,6,14,0.94) !important;
+        backdrop-filter: blur(14px);
+        box-shadow: 0 -8px 30px rgba(0,0,0,0.35);
       }
-      .comp input {
-        height: 44px !important;
-        font-size: 15px !important;
-        border-radius: 10px !important;
-      }
-      .btn, .btn.primary {
-        height: 44px !important;
-        border-radius: 10px !important;
-        padding: 0 14px !important;
-      }
+      .comp input { height: 46px !important; font-size: 16px !important; border-radius: 12px !important; }
+      .btn.primary { height: 46px !important; border-radius: 12px !important; font-size: 15px !important; }
 
-      /* Vital ring: corner, small, non-blocking */
+      /* Anello piccolo, non copre testo */
       .vital-wrap {
-        width: 88px !important;
-        height: 88px !important;
+        width: 72px !important;
+        height: 72px !important;
+        right: 14px !important;
+        top: 100px !important;
         left: auto !important;
-        right: 12px !important;
-        top: 110px !important;
         transform: none !important;
-        opacity: 0.5 !important;
-        z-index: 5 !important;
+        opacity: 0.45 !important;
+        z-index: 2 !important;
+        pointer-events: none !important;
       }
       body.listening-mode .vital-wrap,
-      body.active-mode .vital-wrap { opacity: 0.8 !important; }
+      body.active-mode .vital-wrap { opacity: 0.7 !important; }
 
-      .orbit, .arcs { display: none !important; }
-      .field .blob { opacity: 0.3 !important; }
-
-      .settings-collapsed .worker-bar { display: none !important; }
+      .field .blob { opacity: 0.25 !important; }
       #settings-toggle { display: inline-flex !important; }
     }
     @media (min-width: 981px) {
@@ -1315,37 +1288,33 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
 
     function setApp(app) {
       activeApp = app;
-      stageCard.classList.remove("swap");
-      void stageCard.offsetWidth;
-      stageCard.classList.add("swap");
       activePill.textContent = `app · ${app}`;
       document.querySelectorAll(".rail button").forEach((b) => b.classList.toggle("active", b.dataset.app === app));
       const meta = APP_META[app] || APP_META.hub;
-      const replyText = lastPayload ? (lastPayload.reply?.text || lastPayload.reply || "—") : "Seleziona un preset, invia un prompt o parla dopo la wake word.";
-      const handoffText = lastPayload?.handoff ? `${lastPayload.handoff.target_app} → ${lastPayload.handoff.route}` : "Nessun handoff attivo";
+      const replyText = lastPayload ? (lastPayload.reply?.text || lastPayload.reply || "—") : "In ascolto. Usi un preset, scriva un comando oppure dica «Ehi, Vortex».";
+      const handoffText = lastPayload?.handoff ? `${lastPayload.handoff.target_app} → ${lastPayload.handoff.route}` : "In attesa";
+      const src = lastPayload?.source || "—";
+
+      stageCard.classList.remove("swap");
+      void stageCard.offsetWidth;
+      stageCard.classList.add("swap");
+
       stageCard.innerHTML = `
-        <div class="orbit" aria-hidden="true"></div>
         <div class="app-preview-head">
           <div>
             <h1>${meta.title}</h1>
-            <small>scope ${meta.scope}</small>
+            <small>${meta.scope}</small>
           </div>
-          <span class="status">handshake pronto</span>
+          <span class="status">${lastPayload ? "pronto" : "in attesa"}</span>
         </div>
-        <p>${meta.desc}</p>
-        <div class="mini" style="margin-bottom:12px;border-color:rgba(61,231,255,0.35)">
-          <h3>Risposta</h3>
-          <p style="font-size:16px;line-height:1.45">${replyText}</p>
+        <div class="mini jarvis-reply" style="margin:12px 0 14px;padding:16px;border-color:rgba(61,231,255,0.4);background:rgba(61,231,255,0.08)">
+          <h3 style="color:var(--cyan)">JARVIS</h3>
+          <p style="font-size:17px;line-height:1.5;margin:0">${replyText}</p>
         </div>
+        <p style="color:var(--fog-dim);font-size:13px;margin:0 0 12px">${meta.desc}</p>
         <div class="grid-2">
-          <div class="mini">
-            <h3>Handoff</h3>
-            <p>${handoffText}</p>
-          </div>
-          <div class="mini">
-            <h3>Sorgente</h3>
-            <p>${lastPayload?.source || "—"}</p>
-          </div>
+          <div class="mini"><h3>Destinazione</h3><p>${handoffText}</p></div>
+          <div class="mini"><h3>Sorgente</h3><p>${src}</p></div>
         </div>
       `;
     }
