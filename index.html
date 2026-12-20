@@ -1010,6 +1010,7 @@
         <span class="worker-status" id="worker-status">Non configurato</span>
       </div>
 
+      <section class="panel int-panel apps-panel" id="apps-panel" aria-label="App collegate"></section>
       <section class="panel int-panel" id="int-panel" aria-label="Collegamenti"></section>
       <section class="panel mem-panel" id="mem-panel" aria-label="Memoria di Jarvis"></section>
       <section class="mic-stage" id="mic-stage">
@@ -1097,8 +1098,8 @@
       const base = APP_URLS[app];
       if (!base) return null;
       const act = (lastPayload?.actions || []).find((a) => a.app === app);
-      if (!act || !act.tool) return base;
-      return base + "?hub_action=" + encodeURIComponent(act.tool) + "&hub_params=" + encodeURIComponent(JSON.stringify(act.params || {}));
+      if (!act || !act.tool || !(APP_TOOLS[app] && APP_TOOLS[app][act.tool])) return base;
+      return base + "?hub_action=" + encodeURIComponent(act.tool) + "&hub_params=" + encodeURIComponent(JSON.stringify(safeParams(app, act.tool, act.params)));
     }
     // dati condivisi dalle app (stessa origine): riepiloghi in sola lettura pubblicati da hub-bridge.js
     function readSnapshots() {
@@ -1111,6 +1112,22 @@
           if (v && v.t && Date.now() - v.t < 30 * 86400000) out[k.slice(4, -9)] = v;
         }
       } catch (e) {}
+      return out;
+    }
+    // v2: elenco azioni e ultimo esito pubblicati dalle app
+    function readMeta(app, kind) {
+      try { const v = JSON.parse(localStorage.getItem("hub:" + app + ":" + kind)); return v && v.t ? v : null; } catch (e) { return null; }
+    }
+    // parametri che Jarvis può passare (solo scelte da elenco: nessun testo libero finisce nel link)
+    const APP_PARAMS = {
+      bio: { open_plan: { day: ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"] } },
+      vortex: { open_focus: { minutes: ["15", "25", "45", "50"] } },
+      neura: { start_roleplay: { scene: ["free talk", "train station", "airport check-in", "restaurant", "hotel reception", "job interview", "doctor", "phone call", "shopping"] } }
+    };
+    function safeParams(app, tool, params) {
+      const spec = APP_PARAMS[app] && APP_PARAMS[app][tool], out = {};
+      if (!spec || !params || typeof params !== "object") return out;
+      Object.keys(spec).forEach((k) => { if (typeof params[k] === "string" && spec[k].includes(params[k])) out[k] = params[k]; });
       return out;
     }
     function appContext() {
@@ -1128,7 +1145,7 @@
     const PRESETS = [
       { label: "Viaggio · Neura + Style", prompt: "Ripasso inglese aeroporto + outfit comodo a strati", scenario: "travel" },
       { label: "Studio · Vortex", prompt: "Crea un quiz rapido di matematica e una mappa", scenario: "study" },
-      { label: "Benessere · Bio", prompt: "Registra un check-in rapido di sonno ed energia", scenario: "bio" },
+      { label: "Benessere · Bio", prompt: "Apri i progressi di Bio e dimmi l'aderenza di questa settimana", scenario: "bio" },
     ];
 
     const SYSTEM_PROMPT = `Sei JARVIS, l'orchestratore vocale del Super AI Hub.
@@ -1711,7 +1728,7 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
       const body = {
         model,
         messages: [
-          { role: "system", content: SYSTEM_PROMPT + "\nOra locale: " + new Date().toLocaleString("it-IT") + (appContext() ? "\nDati delle app (sola lettura, usali per rispondere; se mancano dillo, non inventare):\n" + appContext() : "") + (extContext() ? "\n" + extContext() : "") + (memContext() ? "\nMemoria dell'utente (note e promemoria che ti ha chiesto di ricordare, puoi citarli): " + memContext() : "") },
+          { role: "system", content: SYSTEM_PROMPT + toolsPrompt() + "\nOra locale: " + new Date().toLocaleString("it-IT") + (appContext() ? "\nDati delle app (sola lettura, usali per rispondere; se mancano dillo, non inventare):\n" + appContext() : "") + (extContext() ? "\n" + extContext() : "") + (memContext() ? "\nMemoria dell'utente (note e promemoria che ti ha chiesto di ricordare, puoi citarli): " + memContext() : "") },
           ...conv.slice(-10),
           { role: "user", content: prompt }
         ],
@@ -2554,6 +2571,14 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
     async function handleIntegrationCommand(raw) {
       const q = raw.trim().replace(/^(jarvis|ehi jarvis)[,\s]+/i, "").replace(/[.!?]+$/, "");
       let m;
+      if ((m = q.match(/^(?:apri(?:mi)?|vai (?:su|a|in|al|alla)|lancia|avvia|mostrami|portami (?:su|a|in))\s+(.+)$/i))) {
+        const r = resolveOpen(m[1]);
+        if (r) {
+          const lbl = APP_LABELS[r.app] + (r.tool ? " → " + APP_TOOLS[r.app][r.tool] : "");
+          return openPayload(r.app, r.tool, APP_URLS[r.app] ? `Apro ${lbl}. Tocca «Apri» per entrare.` : `${APP_LABELS[r.app]}: l'indirizzo non è ancora configurato, aggiungilo in Setup → App collegate.`, r.params);
+        }
+      }
+      if (/(?:quant[eio]|come (?:sto|va|vanno|è|sono|stanno)|com'?è|qual(?:e|i)? (?:è|sono)|a che punto|situazione|dimmi|stato)(?![a-zà-ù])/i.test(q)) { const ans = appAnswer(q); if (ans) return localPayload(ans, "app.query", {}); }
       if ((m = q.match(/^imposta (?:la )?citt[àa]\s+(.+)$/i))) {
         try { const loc = await wxGeocode(m[1].trim()); if (!loc) return localPayload("Non trovo «" + m[1].trim() + "». Prova con un altro nome."); wxRefresh(true); renderIntPanel(); return localPayload("Ok, userò " + loc.name + " per il meteo.", "weather.setcity", { city: loc.name }); }
         catch (e) { return localPayload("Non riesco a cercare la città: " + e.message); }
@@ -2625,12 +2650,112 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
     setInterval(() => { wxRefresh(); gRefresh(); }, 10 * 60000);
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { wxRefresh(); gRefresh(); renderIntPanel(); } });
 
+
+    // ===== Registro delle app: azioni reali, indirizzi modificabili, comandi di apertura =====
+    const DEFAULT_URLS = Object.assign({}, APP_URLS);
+    try { Object.assign(APP_URLS, JSON.parse(localStorage.getItem("hub:urls") || "{}")); } catch (e) {}
+    const APP_LABELS = { bio: "Bio", vortex: "Vortex Study", neura: "Neura", stylista: "Stylista", timeflow: "TimeFlow", vortexhub: "Vortex Hub", zaino: "Zaino Hero" };
+    const APP_TOOLS = {
+      bio: { log_checkin: "check-in e progressi", open_plan: "piano settimanale", open_grocery: "lista della spesa", open_rules: "regole del protocollo" },
+      vortex: { open_review: "ripasso delle carte", create_quiz: "quiz con le carte", open_progress: "statistiche e livello", open_focus: "timer pomodoro", open_diary: "diario di studio" },
+      neura: { start_roleplay: "conversazione e roleplay", open_lessons: "lezioni", open_review: "ripasso di parole ed errori", open_profile: "profilo" },
+      stylista: { suggest_outfit: "outfit di oggi", open_wardrobe: "guardaroba", suggest_haircut: "trucco e capelli", open_tryon: "prova virtuale", open_shopping: "prima di comprare", open_profile: "profilo", open_stylist: "stilista AI" }
+    };
+    const TOOL_KW = {
+      bio: { open_grocery: /spesa/, open_plan: /piano|settimana|menu/, log_checkin: /check.?in|progress|kpi/, open_rules: /regole/ },
+      vortex: { open_focus: /pomodoro|focus|timer/, open_diary: /diario/, open_review: /ripasso|carte|flashcard/, open_progress: /statistic|progress|livello/ },
+      neura: { start_roleplay: /parla|conversa|roleplay/, open_lessons: /lezion/, open_review: /ripasso|error/, open_profile: /profilo/ },
+      stylista: { open_wardrobe: /guardaroba|armadio/, suggest_haircut: /trucco|capelli|taglio|look/, open_tryon: /prova/, open_shopping: /comprare|acquist|shopping/, open_profile: /profilo/, suggest_outfit: /outfit/, open_stylist: /stilista/ }
+    };
+    const APP_ALIASES = { vortexhub: /vortex hub|\bconti\b/, timeflow: /time ?flow/, zaino: /zaino/, stylista: /stylista|\bstyle\b/, neura: /\bneura\b|inglese/, bio: /\bbio\b|piano invernale/, vortex: /vortex study|vortex studio|\bstudy\b|\bvortex\b/ };
+    function toolsPrompt() {
+      return "\nAzioni realmente disponibili (usa SOLO questi nomi in actions[].tool; se nessuna serve lascia actions vuoto e apri solo l'app):\n" +
+        Object.entries(APP_TOOLS).map(([a, t]) => `- ${a}: ` + Object.entries(t).map(([k, v]) => `${k} (${v}${APP_PARAMS[a] && APP_PARAMS[a][k] ? "; params " + Object.entries(APP_PARAMS[a][k]).map(([pk, pv]) => `${pk}: ${pv.join("|")}`).join(", ") : ""})`).join(", ")).join("\n");
+    }
+    // ricava i parametri dalla frase dell'utente, sempre e solo tra i valori ammessi
+    function extractParams(app, tool, t) {
+      const out = {};
+      if (app === "bio" && tool === "open_plan") {
+        const m = t.match(/luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabato|domenica/);
+        if (m) out.day = { lun: "Lun", mar: "Mar", mer: "Mer", gio: "Gio", ven: "Ven", sab: "Sab", dom: "Dom" }[m[0].slice(0, 3)];
+      } else if (app === "vortex" && tool === "open_focus") {
+        const m = t.match(/(\d{2})\s*min/); if (m) out.minutes = m[1];
+      } else if (app === "neura" && tool === "start_roleplay") {
+        const S = [[/chiacchier/, "free talk"], [/stazione/, "train station"], [/aeroport/, "airport check-in"], [/ristorant/, "restaurant"], [/hotel|albergo/, "hotel reception"], [/colloqui/, "job interview"], [/medic/, "doctor"], [/telefon/, "phone call"], [/shopping|negozio/, "shopping"]];
+        const s = S.find(([re]) => re.test(t)); if (s) out.scene = s[1];
+      }
+      return safeParams(app, tool, out);
+    }
+    function resolveOpen(q) {
+      const t = q.toLowerCase();
+      let app = Object.keys(APP_ALIASES).find((a) => APP_ALIASES[a].test(t)), tool = null;
+      const kw = (a) => Object.keys(TOOL_KW[a] || {}).find((k) => TOOL_KW[a][k].test(t));
+      if (app) tool = kw(app) || null;
+      else for (const a of Object.keys(TOOL_KW)) { const k = kw(a); if (k) { app = a; tool = k; break; } }
+      return app ? { app, tool, params: tool ? extractParams(app, tool, t) : {} } : null;
+    }
+    function openPayload(app, tool, text, params) {
+      return { trace_id: "tr_" + Math.random().toString(36).slice(2, 10), primary_app: app, reply: { text, language: "it" }, actions: tool ? [{ id: "a1", app, tool, params: params || {}, requires_confirmation: false }] : [], handoff: { target_app: app, route: "/", context_keys: [] }, source: "local" };
+    }
+    function appAnswer(q) {
+      const sn = readSnapshots(), d = (a) => sn[a] && sn[a].data;
+      const none = (a) => `Non vedo ancora dati di ${APP_LABELS[a]}: apri l'app una volta e poi richiedimelo.`;
+      if (/\b(carte|flashcard|ripass\w*|xp|pomodor\w*|streak|serie|giorni di fila|livello di studio)\b/i.test(q)) {
+        const v = d("vortex"); if (!v) return none("vortex");
+        return `In Vortex Study hai ${v.carte_da_ripassare} carte da ripassare su ${v.carte_totali}, livello ${v.livello} con ${v.xp} XP, serie di ${v.serie_giorni} giorni${v.minuti_oggi ? `, oggi hai studiato ${v.minuti_oggi} minuti` : ""}.`;
+      }
+      if (/\b(parole|inglese|errori)\b/i.test(q)) {
+        const n = d("neura"); if (!n) return none("neura");
+        return `In Neura sei a livello ${n.livello}: ${n.parole_salvate} parole salvate, ${n.errori_da_rinforzare} errori da rinforzare e ${n.lezioni_completate} lezioni completate.`;
+      }
+      if (/\b(aderenza|pasti|protocollo|digiuno)\b/i.test(q)) {
+        const b = d("bio"); if (!b) return none("bio");
+        return `In Bio l'aderenza di questa settimana è ${b.aderenza_settimana}; oggi hai segnato ${b.pasti_completati_oggi} pasti. Protocollo: ${String(b.protocollo).replace(/_/g, " ")}.`;
+      }
+      if (/\b(capi|armadio|outfit salvati)\b/i.test(q)) {
+        const st = d("stylista"); if (!st) return none("stylista");
+        const cats = Object.entries(st.per_categoria || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${v} ${k}`).join(", ");
+        return `In Stylista hai ${st.capi_in_armadio} capi${cats ? " (" + cats + ")" : ""} e ${st.outfit_salvati} outfit salvati.`;
+      }
+      return null;
+    }
+    function bridgeNote(a) {
+      const man = readMeta(a, "manifest"), la = readMeta(a, "last_action"), bits = [];
+      if (man && APP_TOOLS[a]) {
+        const miss = Object.keys(APP_TOOLS[a]).filter((k) => !(man.actions || []).includes(k));
+        if (miss.length) bits.push("l'app non supporta: " + miss.join(", "));
+      }
+      if (man && man.appVersion) bits.push("v" + man.appVersion);
+      if (la) bits.push("ultima azione " + memEsc(la.action) + (la.ok ? " riuscita" : " fallita (" + memEsc(la.error || "?") + ")"));
+      return bits.length ? "<br><small>" + bits.join(" · ") + "</small>" : "";
+    }
+    function renderAppsPanel() {
+      const el = document.getElementById("apps-panel"); if (!el) return;
+      const sn = readSnapshots();
+      el.innerHTML = `<h2>App collegate</h2>` + Object.keys(APP_LABELS).map((a) => `<div class="int-block"><b>${APP_LABELS[a]}</b>
+        <p>${sn[a] ? snapInfo(a) : (APP_TOOLS[a] ? "Dati non ancora ricevuti: apri l'app una volta." : "Solo apertura: l'app non invia ancora dati.")}${APP_TOOLS[a] ? " · " + Object.keys(APP_TOOLS[a]).length + " azioni" : ""}${bridgeNote(a)}</p>
+        <div class="int-actions"><input type="url" id="url-${a}" placeholder="https://…" aria-label="Indirizzo di ${APP_LABELS[a]}" value="${memEsc(APP_URLS[a] || "")}"><button type="button" data-url="${a}">Salva</button></div></div>`).join("");
+    }
+    document.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-url]"); if (!b) return;
+      const a = b.dataset.url; let v = (document.getElementById("url-" + a).value || "").trim();
+      let ov = {}; try { ov = JSON.parse(localStorage.getItem("hub:urls") || "{}"); } catch (er) {}
+      if (!v) { delete ov[a]; if (DEFAULT_URLS[a]) APP_URLS[a] = DEFAULT_URLS[a]; else delete APP_URLS[a]; showToast("Indirizzo rimosso."); }
+      else {
+        if (!/^https?:\/\//i.test(v)) { showToast("L'indirizzo deve iniziare con https://"); return; }
+        if (!/[?#]/.test(v) && !/\/[^/]*\.[a-z0-9]+$/i.test(v) && !v.endsWith("/")) v += "/";
+        APP_URLS[a] = v; ov[a] = v; showToast(APP_LABELS[a] + ": indirizzo salvato.");
+      }
+      try { localStorage.setItem("hub:urls", JSON.stringify(ov)); } catch (er) {}
+      renderAppsPanel(); refreshStats(); renderBriefing();
+    });
+
     // ===== Briefing "Oggi" e statistiche dalle app collegate =====
     const BRIEF_NAMES = { bio: "Bio", vortex: "Vortex Study", neura: "Neura", stylista: "Stylista" };
     function actionLink(app, tool, params) {
       const base = APP_URLS[app];
       if (!base) return null;
-      return base + (tool ? "?hub_action=" + encodeURIComponent(tool) + "&hub_params=" + encodeURIComponent(JSON.stringify(params || {})) : "");
+      return base + (tool && APP_TOOLS[app] && APP_TOOLS[app][tool] ? "?hub_action=" + encodeURIComponent(tool) + "&hub_params=" + encodeURIComponent(JSON.stringify(safeParams(app, tool, params))) : "");
     }
     function greeting() { const h = new Date().getHours(); return h < 12 ? "Buongiorno" : h < 18 ? "Buon pomeriggio" : "Buonasera"; }
     function buildBriefing() {
@@ -2639,6 +2764,7 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
       const wx = wxBrief(), ev = calUpcoming();
       const v = d("vortex");
       if (v && v.carte_da_ripassare > 0) items.push({ app: "vortex", tool: "open_review", text: `${v.carte_da_ripassare} carte da ripassare`, say: `${v.carte_da_ripassare} carte da ripassare in Vortex Study` });
+      if (v && v.serie_giorni > 0 && !v.minuti_oggi) items.push({ app: "vortex", tool: "open_focus", text: `serie di ${v.serie_giorni} giorni: studia oggi per mantenerla`, say: `studia oggi per mantenere la serie di ${v.serie_giorni} giorni` });
       const n = d("neura");
       if (n && n.errori_da_rinforzare > 0) items.push({ app: "neura", tool: "open_review", text: `${n.errori_da_rinforzare} errori di inglese da rinforzare`, say: `${n.errori_da_rinforzare} errori di inglese da rinforzare in Neura` });
       const b = d("bio");
@@ -2694,13 +2820,13 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
         const a = b.dataset.app;
         let s = b.querySelector("small.stat");
         if (!s) { s = document.createElement("small"); s.className = "stat"; b.appendChild(s); }
-        s.textContent = a === "hub" ? `${buildBriefing().items.length + buildBriefing().rems.length + buildBriefing().ev.length} attività` : (sn[a] ? statLine(a, sn[a].data) : (BRIEF_NAMES[a] ? "non collegata" : "da collegare"));
+        s.textContent = a === "hub" ? `${buildBriefing().items.length + buildBriefing().rems.length + buildBriefing().ev.length} attività` : (sn[a] ? statLine(a, sn[a].data) : (BRIEF_NAMES[a] ? "non collegata" : (APP_URLS[a] ? "solo apertura" : "da collegare")));
       });
     }
     const _setApp = setApp;
     setApp = function (app) { _setApp(app); renderBriefing(); refreshStats(); };
     window.addEventListener("storage", () => { renderBriefing(); renderMemPanel(); refreshStats(); });
-    renderMemPanel(); renderIntPanel(); checkDue(); wxRefresh(); gRefresh(); if (gClientId()) loadGIS().catch(() => {});
+    renderMemPanel(); renderIntPanel(); renderAppsPanel(); checkDue(); wxRefresh(); gRefresh(); if (gClientId()) loadGIS().catch(() => {});
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { renderBriefing(); refreshStats(); } });
 
     setApp("hub");
