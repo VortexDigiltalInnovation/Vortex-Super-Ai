@@ -616,16 +616,13 @@
   
     
       .app-preview-head h1 { font-size: 20px !important; }
-    }
 
   
     
     
-    }
 
   
     
-    }
 
   
     /* ===== JARVIS MOBILE: solo ciò che serve ===== */
@@ -891,6 +888,53 @@
     @media (max-width:980px){body[data-tab="voice"] .mic-stage{display:flex}}
   /* token già in config.js: niente campi, solo stato e test */
     body.worker-auto .worker-bar > label, body.worker-auto .worker-bar > input, body.worker-auto .worker-bar > select { display: none !important; }
+
+    /* ===== fix layout mobile v2.1 ===== */
+    @media (max-width:980px){
+      #ctx-bar,.ctx-bar{margin-top:10px !important}
+      .search-bar{display:flex !important;flex-wrap:nowrap !important;gap:8px !important;padding:8px !important;box-sizing:border-box !important}
+      .search-bar input{flex:1 1 auto !important;min-width:0 !important}
+      .search-bar button,.search-bar .pill{flex:none !important;min-height:44px}
+      .vital-wrap{opacity:.55 !important;transform:scale(.7) !important;transform-origin:top right !important}
+      .box{background:var(--surface) !important;color:var(--fog) !important;border:1px solid var(--line) !important}
+      body[data-tab="voice"] .insp,body[data-tab="settings"] .insp{display:flex !important;padding:14px !important}
+      body[data-tab="voice"] .insp #trace-box,body[data-tab="voice"] .insp #actions-box,body[data-tab="voice"] .insp #json-box,
+      body[data-tab="settings"] .insp #voice-log{display:none !important}
+      body[data-tab="voice"] #voice-log,body[data-tab="settings"] #trace-box,body[data-tab="settings"] #actions-box,body[data-tab="settings"] #json-box{display:block !important}
+      body[data-tab="voice"] .insp h2,body[data-tab="settings"] .insp h2{display:block !important}
+    }
+    @media (prefers-color-scheme:light){.field{opacity:.45}}
+
+    @media (max-width:980px){
+      body:not([data-tab="hub"]) .vital-wrap{display:none !important}
+      .voice-bar label{display:flex !important;align-items:center;gap:10px;min-height:44px}
+      .voice-bar input[type="checkbox"]{width:22px !important;height:22px !important;flex:none}
+    }
+
+    /* ===== briefing e statistiche ===== */
+    .briefing{margin:14px 0;padding:14px;border-radius:18px;border:1px solid var(--line);background:var(--surface)}
+    .brief-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+    .brief-head strong{font-size:15px;letter-spacing:.04em}.brief-head span{font-size:12px;color:var(--fog-dim)}
+    .brief-row{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 4px;border-top:1px solid var(--line);color:var(--fog);text-decoration:none;font-size:14px;-webkit-tap-highlight-color:transparent}
+    .brief-row:first-of-type{border-top:0}
+    .brief-row small{flex:none;min-width:74px;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan)}
+    .brief-row span{flex:1;min-width:0}.brief-row b{color:var(--fog-dim);font-size:20px}
+    .brief-note{margin:6px 0;font-size:12px;color:var(--fog-dim)}
+    .briefing .pill{margin-top:8px;min-height:44px}
+    .rail button small.stat{display:none}
+    @media (max-width:980px){
+      .rail button small.stat{display:block;font-size:11px;font-weight:500;letter-spacing:0;color:var(--fog-dim);margin-top:4px;text-transform:none}
+      body .rail button,body .rail button:nth-child(n){display:flex !important;flex-direction:column;align-items:center;justify-content:center}
+    }
+
+    /* ===== memoria e promemoria ===== */
+    .mem-panel{padding:14px;display:flex;flex-direction:column;gap:8px}
+    .mem-panel h2{margin:0 0 4px;font-size:13px;letter-spacing:.12em;text-transform:uppercase}
+    .mem-row{display:flex;align-items:center;gap:8px;min-height:48px;border-top:1px solid var(--line);padding:4px 0;font-size:14px}
+    .mem-row span{flex:1;min-width:0}.mem-row small{display:block;font-size:11px;color:var(--fog-dim)}.mem-row b{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan);margin-right:6px}
+    .mem-row button,.rem-done{flex:none;min-width:44px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--fog);font-size:18px;-webkit-tap-highlight-color:transparent}
+    .toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top,0px));z-index:200;max-width:min(92vw,420px);padding:12px 16px;border-radius:16px;background:var(--bar-bg);border:1px solid var(--cyan);color:var(--fog);box-shadow:0 8px 30px rgba(0,0,0,.25);font-size:14px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+    @media (max-width:980px){.mem-panel{display:none}body[data-tab="settings"] .mem-panel{display:flex}}
   </style>
 </head>
 <body>
@@ -952,6 +996,7 @@
         <span class="worker-status" id="worker-status">Non configurato</span>
       </div>
 
+      <section class="panel mem-panel" id="mem-panel" aria-label="Memoria di Jarvis"></section>
       <section class="mic-stage" id="mic-stage">
         <button type="button" class="mic-btn" id="mic-big" aria-pressed="false" aria-label="Attiva o disattiva ascolto continuo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
         <p id="mic-caption">Tocca per attivare l'ascolto continuo</p>
@@ -1542,6 +1587,8 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
 
           ${appLink(app) ? `<a class="btn primary open-app" href="${appLink(app)}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:48px">Apri ${meta.title}</a><div style="font-size:11px;color:var(--fog-dim);text-align:center;margin-top:-4px">${snapInfo(app)}</div>` : (app !== "hub" ? `<div class="mini"><p style="margin:0;font-size:13px">Indirizzo di questa app non ancora configurato.</p></div>` : "")}
 
+          ${app === "hub" ? '<section id="briefing" class="briefing" aria-live="polite"></section>' : ""}
+
           <div class="search-bar panel" style="padding:8px">
             <input id="home-search" type="search" placeholder="Cerca comando… es. taglio, quiz, inglese" />
             <button class="pill" type="button" id="home-search-go">Cerca</button>
@@ -1611,6 +1658,7 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
         };
       }
       const mk = (app, text, tool, params, route, keys) => ({ trace_id, primary_app: app, reply: { text, language: "it" }, actions: [{ id: "a1", app, tool, params, requires_confirmation: false }], handoff: { target_app: app, route, context_keys: keys }, source: "mock" });
+      if (/\b(briefing|riepilogo|cosa devo fare|cosa ho da fare|che programma ho|buongiorno)\b/.test(q)) return { trace_id, primary_app: "hub", reply: { text: briefingText(), language: "it" }, actions: [], handoff: { target_app: "hub", route: "/", context_keys: [] }, source: "mock" };
       if (/\b(ore|clienti|cliente|compens\w*|fattur\w*|calendario|timeflow|turni?)\b/.test(q)) return mk("timeflow", "Subito. TimeFlow è aperto: ore e compensi a disposizione.", "open_hours", {}, "/timeflow/?view=hours", ["period"]);
       if (/\b(conti|conto|buono|buoni|deposito|depositi|rendimento|scadenza|vortex hub)\b/.test(q)) return mk("vortexhub", "Certamente. Sezione Conti di Vortex Hub aperta.", "open_accounts", {}, "/vortexhub/?view=conti", ["account"]);
       if (/\b(figurin\w*|bustin\w*|album|leggendar\w*|zaino|missione)\b/.test(q)) return mk("zaino", "Fatto. Zaino Hero è pronto: bustine e album a disposizione.", "open_album", {}, "/zaino/?view=album", ["album"]);
@@ -1666,7 +1714,7 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
       const body = {
         model,
         messages: [
-          { role: "system", content: SYSTEM_PROMPT + "\nOra locale: " + new Date().toLocaleString("it-IT") + (appContext() ? "\nDati delle app (sola lettura, usali per rispondere; se mancano dillo, non inventare):\n" + appContext() : "") },
+          { role: "system", content: SYSTEM_PROMPT + "\nOra locale: " + new Date().toLocaleString("it-IT") + (appContext() ? "\nDati delle app (sola lettura, usali per rispondere; se mancano dillo, non inventare):\n" + appContext() : "") + (memContext() ? "\nMemoria dell'utente (note e promemoria che ti ha chiesto di ricordare, puoi citarli): " + memContext() : "") },
           ...conv.slice(-10),
           { role: "user", content: prompt }
         ],
@@ -1784,8 +1832,11 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
 
       let payload;
       const wantWorker = useWorkerChk.checked && document.getElementById("worker-token").value.trim();
+      const localReply = await handleMemoryCommand(clean);
 
-      if (wantWorker) {
+      if (localReply) {
+        payload = localReply;
+      } else if (wantWorker) {
         try {
           logVoice("Chiamo il Worker…");
           payload = await callWorker(clean);
@@ -2139,6 +2190,232 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
     tokenInput.addEventListener("change", () => {
       sessionStorage.setItem("vortex_token", tokenInput.value);
     });
+
+
+
+    // ===== Memoria di Jarvis: note e promemoria (solo su questo dispositivo) =====
+    const MEM_KEY = "hub:memory:v1";
+    const MESI = ["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"];
+    const GIORNI = ["domenica","lunedi","martedi","mercoledi","giovedi","venerdi","sabato"];
+    function memLoad() { try { const m = JSON.parse(localStorage.getItem(MEM_KEY)); return { notes: Array.isArray(m && m.notes) ? m.notes : [], reminders: Array.isArray(m && m.reminders) ? m.reminders : [] }; } catch (e) { return { notes: [], reminders: [] }; } }
+    function memSave(m) { try { localStorage.setItem(MEM_KEY, JSON.stringify(m)); } catch (e) {} }
+    function memEsc(x) { return String(x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+    function fmtWhen(ms) {
+      const d = new Date(ms), n = new Date(), hm = d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+      const day0 = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+      const diff = Math.round((day0(d) - day0(n)) / 86400000);
+      if (diff === 0) return "oggi alle " + hm;
+      if (diff === 1) return "domani alle " + hm;
+      return d.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }) + " alle " + hm;
+    }
+    // interpreta date e orari in italiano; restituisce { due (ms o null), text (senza la parte temporale) }
+    function parseWhen(input, nowIn) {
+      const now = nowIn ? new Date(nowIn) : new Date();
+      let o = String(input);
+      let n = o.toLowerCase().replace(/[àá]/g, "a").replace(/[èé]/g, "e").replace(/[ìí]/g, "i").replace(/[òó]/g, "o").replace(/[ùú]/g, "u");
+      const cut = (re) => { const m = re.exec(n); if (!m) return null; o = o.slice(0, m.index) + " " + o.slice(m.index + m[0].length); n = n.slice(0, m.index) + " " + n.slice(m.index + m[0].length); return m; };
+      const clean = () => o.replace(/\s+/g, " ").replace(/^[\s,.;:-]+|[\s,.;:-]+$/g, "").replace(/^(di|che|a|per)\s+/i, "").replace(/\s+(e|di|il|alle|a)$/i, "").trim();
+      let m = cut(/\btra (\d+|un|una|mezz'?ora) ?(minuti|minuto|ore|ora|giorni|giorno|settimane|settimana)?\b/);
+      if (m) {
+        const num = /^\d+$/.test(m[1]) ? +m[1] : 1, u = m[2] || (/mezz/.test(m[1]) ? "mezz" : "ora");
+        const ms = /^mezz/.test(m[1]) ? 1800000 : /^min/.test(u) ? num * 60000 : /^or/.test(u) ? num * 3600000 : /^giorn/.test(u) ? num * 86400000 : num * 7 * 86400000;
+        return { due: now.getTime() + ms, text: clean() };
+      }
+      let day = null, hh = null, mm = 0, defH = 9, explicitDay = false;
+      const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      if ((m = cut(/\bdopodomani\b/))) { day = new Date(base.getTime() + 2 * 86400000); explicitDay = true; }
+      else if ((m = cut(/\bdomani\b/))) { day = new Date(base.getTime() + 86400000); explicitDay = true; }
+      else if ((m = cut(/\b(stasera|questa sera)\b/))) { day = new Date(base); defH = 20; explicitDay = true; }
+      else if ((m = cut(/\b(stamattina|questa mattina)\b/))) { day = new Date(base); defH = 9; explicitDay = true; }
+      else if ((m = cut(/\boggi\b/))) { day = new Date(base); defH = 18; explicitDay = true; }
+      else if ((m = cut(/\bil (\d{1,2}) (gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)\b/))) {
+        let y = now.getFullYear(); day = new Date(y, MESI.indexOf(m[2]), +m[1]); if (day.getTime() < base.getTime()) day = new Date(y + 1, MESI.indexOf(m[2]), +m[1]); explicitDay = true;
+      } else if ((m = cut(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/))) {
+        let y = m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : now.getFullYear(); day = new Date(y, +m[2] - 1, +m[1]); if (!m[3] && day.getTime() < base.getTime()) day = new Date(y + 1, +m[2] - 1, +m[1]); explicitDay = true;
+      } else if ((m = cut(/\b(?:prossimo |il )?(lunedi|martedi|mercoledi|giovedi|venerdi|sabato|domenica)\b/))) {
+        let add = (GIORNI.indexOf(m[1]) - now.getDay() + 7) % 7; if (add === 0) add = 7; day = new Date(base.getTime() + add * 86400000); explicitDay = true;
+      }
+      if ((m = cut(/\ba mezzogiorno\b/))) { hh = 12; mm = 0; }
+      else if ((m = cut(/\ba mezzanotte\b/))) { hh = 0; mm = 0; }
+      else if ((m = cut(/\balle(?: ore)? (\d{1,2})(?:[:.](\d{2}))?( e mezza| e mezzo| e un quarto)?(?: (?:di|del) (mattina|pomeriggio|sera|notte))?\b/))) {
+        hh = +m[1]; mm = m[2] ? +m[2] : (m[3] ? (/quarto/.test(m[3]) ? 15 : 30) : 0);
+        if (m[4] && /pomeriggio|sera/.test(m[4]) && hh < 12) hh += 12;
+      }
+      if (!day && hh === null) return { due: null, text: clean() };
+      let t;
+      if (!day) {
+        day = new Date(base); t = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hh, mm);
+        if (t.getTime() <= now.getTime()) t = new Date(t.getTime() + 86400000);
+      } else {
+        t = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hh === null ? defH : hh, hh === null ? 0 : mm);
+      }
+      return { due: t.getTime(), text: clean() };
+    }
+    function memActiveReminders() { return memLoad().reminders.filter((r) => !r.done).sort((a, b) => (a.due || 9e15) - (b.due || 9e15)); }
+    function memContext() {
+      if (privateMode) return "";
+      const m = memLoad(), parts = [];
+      if (m.notes.length) parts.push("Note: " + m.notes.slice(-12).map((x) => x.text).join(" | "));
+      const r = memActiveReminders();
+      if (r.length) parts.push("Promemoria attivi: " + r.slice(0, 12).map((x) => x.text + (x.due ? " (" + fmtWhen(x.due) + ")" : "")).join(" | "));
+      return parts.join("\n").slice(0, 1500);
+    }
+    function showToast(msg) {
+      const t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); t.textContent = msg;
+      document.body.appendChild(t); setTimeout(() => t.remove(), 7000);
+    }
+    function localPayload(text, tool, params) {
+      return { trace_id: "tr_" + Math.random().toString(36).slice(2, 10), primary_app: "hub", reply: { text, language: "it" }, actions: tool ? [{ id: "a1", app: "hub", tool, params: params || {}, requires_confirmation: false }] : [], handoff: { target_app: "hub", route: "/", context_keys: [] }, source: "local" };
+    }
+    function memMatch(list, query) {
+      const toks = query.toLowerCase().split(/\s+/).filter((w) => w.length > 2);
+      if (!toks.length) return [];
+      return list.filter((x) => toks.every((w) => x.text.toLowerCase().includes(w)));
+    }
+    async function handleMemoryCommand(raw) {
+      const q = raw.trim().replace(/^(jarvis|ehi jarvis)[,\s]+/i, "").replace(/[.!?]+$/, "");
+      let m;
+      if ((m = q.match(/^(?:per favore |puoi |potresti )?ricordami\b\s*(.*)$/i)) || (m = q.match(/^(?:crea |aggiungi |imposta )?(?:un )?promemoria\b\s*(.*)$/i))) {
+        const w = parseWhen(m[1]); if (!w.text) return localPayload("Cosa devo ricordarti?");
+        const mem = memLoad(); const r = { id: "r" + Date.now(), text: w.text, due: w.due, done: false, fired: false, t: Date.now() };
+        mem.reminders.push(r); memSave(mem); afterMemChange();
+        try { if ("Notification" in window && Notification.permission === "default") Notification.requestPermission(); } catch (e) {}
+        return localPayload(w.due ? `Va bene. Ti ricordo «${w.text}» ${fmtWhen(w.due)}.` : `Segnato: «${w.text}». Lo trovi in Oggi.`, "reminder.add", { text: w.text, due: w.due });
+      }
+      if ((m = q.match(/^(?:ricordati|ricorda|tieni a mente|prendi nota|annota)(?: che| di)?\s+(.+)$/i))) {
+        const mem = memLoad(); mem.notes.push({ id: "n" + Date.now(), text: m[1].trim(), t: Date.now() }); memSave(mem); afterMemChange();
+        return localPayload(`Fatto, me lo ricordo: ${m[1].trim()}.`, "memory.note", { text: m[1].trim() });
+      }
+      if (/\b(cosa ricordi|che cosa ricordi|cosa sai di me|miei promemoria|mie note|elenca (?:le )?note|mostra (?:le )?note)\b/i.test(q)) {
+        const mem = memLoad(), rs = memActiveReminders();
+        if (!mem.notes.length && !rs.length) return localPayload("Per ora non ho note né promemoria. Dimmi «Ricordati che…» oppure «Ricordami di… domani alle 18».");
+        const bits = [];
+        if (rs.length) bits.push(`${rs.length} promemoria: ` + rs.slice(0, 4).map((r) => r.text + (r.due ? " " + fmtWhen(r.due) : "")).join("; "));
+        if (mem.notes.length) bits.push(`${mem.notes.length} ${mem.notes.length === 1 ? "nota" : "note"}: ` + mem.notes.slice(-4).map((n) => n.text).join("; "));
+        return localPayload("Ho " + bits.join(". Inoltre ") + ".");
+      }
+      if ((m = q.match(/^(?:dimentica|cancella|elimina)\s+(.+)$/i))) {
+        const what = m[1].trim(), mem = memLoad();
+        if (/^(tutto|tutti|tutte|la memoria|tutta la memoria)$/i.test(what)) {
+          if (!(mem.notes.length + mem.reminders.length)) return localPayload("La memoria è già vuota.");
+          const ok = await askConfirm("Cancello tutta la memoria di Jarvis (note e promemoria)?");
+          if (!ok) return localPayload("Va bene, non cancello nulla.");
+          memSave({ notes: [], reminders: [] }); afterMemChange(); return localPayload("Memoria cancellata.", "memory.clear");
+        }
+        const hits = [].concat(memMatch(mem.notes, what).map((x) => ({ k: "notes", x })), memMatch(mem.reminders, what).map((x) => ({ k: "reminders", x })));
+        if (!hits.length) return null;
+        if (hits.length > 1) return localPayload(`Ho trovato ${hits.length} voci simili: dimmi qualche parola in più, oppure cancellale dalla scheda Setup.`);
+        const ok = await askConfirm(`Cancello «${hits[0].x.text}»?`);
+        if (!ok) return localPayload("Va bene, la tengo.");
+        mem[hits[0].k] = mem[hits[0].k].filter((y) => y.id !== hits[0].x.id); memSave(mem); afterMemChange();
+        return localPayload("Fatto, cancellato.", "memory.delete");
+      }
+      return null;
+    }
+    function afterMemChange() { try { renderBriefing(); renderMemPanel(); refreshStats(); } catch (e) {} }
+    function renderMemPanel() {
+      const el = document.getElementById("mem-panel"); if (!el) return;
+      const m = memLoad(), rs = memActiveReminders();
+      const rrows = rs.map((r) => `<div class="mem-row"><span><b>Promemoria</b> ${memEsc(r.text)}<small>${r.due ? fmtWhen(r.due) : "senza orario"}</small></span><button type="button" data-mem="done" data-id="${r.id}" aria-label="Segna come fatto">✓</button><button type="button" data-mem="del-r" data-id="${r.id}" aria-label="Elimina">×</button></div>`).join("");
+      const nrows = m.notes.map((n) => `<div class="mem-row"><span>${memEsc(n.text)}</span><button type="button" data-mem="del-n" data-id="${n.id}" aria-label="Elimina">×</button></div>`).join("");
+      el.innerHTML = `<h2>Memoria di Jarvis</h2>${rrows || nrows ? "" : '<p class="brief-note">Vuota. Prova: «Ricordati che…» oppure «Ricordami di… domani alle 18».</p>'}${rrows}${nrows}${rrows || nrows ? '<button type="button" class="pill" data-mem="clear">Cancella tutta la memoria</button>' : ""}<p class="brief-note">Salvata solo su questo dispositivo. I promemoria suonano solo con l\'hub aperto.</p>`;
+    }
+    document.addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-mem],[data-rem-done]"); if (!b) return;
+      const mem = memLoad(), id = b.dataset.id, act = b.dataset.mem || "done";
+      if (act === "done") mem.reminders = mem.reminders.map((r) => r.id === id ? Object.assign({}, r, { done: true }) : r);
+      else if (act === "del-r") mem.reminders = mem.reminders.filter((r) => r.id !== id);
+      else if (act === "del-n") mem.notes = mem.notes.filter((n) => n.id !== id);
+      else if (act === "clear") { if (!(await askConfirm("Cancello tutta la memoria di Jarvis?"))) return; mem.notes = []; mem.reminders = []; }
+      memSave(mem); afterMemChange();
+    });
+    function checkDue() {
+      const mem = memLoad(); let ch = false, now = Date.now();
+      mem.reminders.forEach((r) => {
+        if (!r.done && !r.fired && r.due && r.due <= now) {
+          r.fired = true; ch = true;
+          const msg = "Promemoria: " + r.text;
+          showToast(msg); try { speak(msg); } catch (e) {}
+          try {
+            if ("Notification" in window && Notification.permission === "granted") {
+              if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) navigator.serviceWorker.getRegistration().then((g) => g ? g.showNotification("Jarvis", { body: r.text, icon: "icon-192.png", tag: r.id }) : new Notification("Jarvis", { body: r.text }));
+              else new Notification("Jarvis", { body: r.text });
+            }
+          } catch (e) {}
+        }
+      });
+      if (ch) { memSave(mem); afterMemChange(); }
+    }
+    setInterval(checkDue, 15000);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkDue(); });
+
+    // ===== Briefing "Oggi" e statistiche dalle app collegate =====
+    const BRIEF_NAMES = { bio: "Bio", vortex: "Vortex Study", neura: "Neura", stylista: "Stylista" };
+    function actionLink(app, tool, params) {
+      const base = APP_URLS[app];
+      if (!base) return null;
+      return base + (tool ? "?hub_action=" + encodeURIComponent(tool) + "&hub_params=" + encodeURIComponent(JSON.stringify(params || {})) : "");
+    }
+    function greeting() { const h = new Date().getHours(); return h < 12 ? "Buongiorno" : h < 18 ? "Buon pomeriggio" : "Buonasera"; }
+    function buildBriefing() {
+      const sn = readSnapshots(), d = (a) => sn[a] && sn[a].data, items = [];
+      const rems = memActiveReminders().filter((r) => !r.due || r.due < Date.now() + 86400000);
+      const v = d("vortex");
+      if (v && v.carte_da_ripassare > 0) items.push({ app: "vortex", tool: "open_review", text: `${v.carte_da_ripassare} carte da ripassare`, say: `${v.carte_da_ripassare} carte da ripassare in Vortex Study` });
+      const n = d("neura");
+      if (n && n.errori_da_rinforzare > 0) items.push({ app: "neura", tool: "open_review", text: `${n.errori_da_rinforzare} errori di inglese da rinforzare`, say: `${n.errori_da_rinforzare} errori di inglese da rinforzare in Neura` });
+      const b = d("bio");
+      if (b) {
+        const done = parseInt(b.pasti_completati_oggi, 10) || 0;
+        if (done < 3 && new Date().getHours() >= 10) items.push({ app: "bio", tool: "log_checkin", text: `${b.pasti_completati_oggi} pasti segnati oggi · aderenza ${b.aderenza_settimana}`, say: `in Bio hai segnato ${done} pasti su 3 oggi` });
+      }
+      const st = d("stylista");
+      if (st) items.push(st.capi_in_armadio
+        ? { app: "stylista", tool: "suggest_outfit", text: `${st.capi_in_armadio} capi: scegli l'outfit di oggi`, say: "puoi scegliere l'outfit di oggi in Stylista" }
+        : { app: "stylista", tool: "open_wardrobe", text: "armadio vuoto: aggiungi i primi capi", say: "in Stylista l'armadio è ancora vuoto" });
+      const missing = Object.keys(BRIEF_NAMES).filter((a) => !sn[a]);
+      return { items, rems, missing, linked: Object.keys(sn).length };
+    }
+    function briefingText() {
+      const { items, rems, linked } = buildBriefing();
+      const bits = rems.map((r) => `promemoria: ${r.text}${r.due ? " " + fmtWhen(r.due) : ""}`).concat(items.map((i) => i.say));
+      if (!bits.length) return greeting() + (linked ? ". Per ora è tutto in ordine, non hai nulla di urgente." : ". Non vedo ancora dati dalle app: aprile una volta e le collego.");
+      return greeting() + ". Oggi: " + bits.join("; ") + ".";
+    }
+    function renderBriefing() {
+      const el = document.getElementById("briefing");
+      if (!el) return;
+      const { items, rems, missing, linked } = buildBriefing();
+      const remRows = rems.map((r) => `<div class="brief-row"><small>Promemoria</small><span>${memEsc(r.text)}${r.due ? " · " + fmtWhen(r.due) : ""}</span><button type="button" class="rem-done" data-rem-done="1" data-id="${r.id}" aria-label="Segna come fatto">✓</button></div>`).join("");
+      const rows = items.map((i) => `<a class="brief-row" href="${actionLink(i.app, i.tool, {})}" target="_blank" rel="noopener"><small>${BRIEF_NAMES[i.app]}</small><span>${i.text}</span><b aria-hidden="true">›</b></a>`).join("");
+      const empty = !remRows && !rows ? (linked ? '<p class="brief-note">Tutto in ordine: nulla di urgente.</p>' : '<p class="brief-note">Nessuna app collegata: aprile una volta per vedere qui i tuoi dati.</p>') : "";
+      el.innerHTML = `<div class="brief-head"><strong>Oggi</strong><span>${greeting()}</span></div>
+        ${remRows}${rows}${empty}
+        ${linked && missing.length ? `<p class="brief-note">Da collegare: ${missing.map((a) => BRIEF_NAMES[a]).join(", ")}.</p>` : ""}
+        <button type="button" class="pill" id="brief-say">Leggimi il briefing</button>`;
+      document.getElementById("brief-say").addEventListener("click", () => { document.getElementById("prompt-input").value = "Briefing di oggi"; runOrchestrator("Briefing di oggi", false); });
+    }
+    function statLine(app, d) {
+      if (app === "bio") return `${d.aderenza_settimana} pasti`;
+      if (app === "vortex") return `${d.carte_da_ripassare} da ripassare`;
+      if (app === "neura") return `${d.livello} · ${d.parole_salvate} parole`;
+      if (app === "stylista") return `${d.capi_in_armadio} capi`;
+      return "";
+    }
+    function refreshStats() {
+      const sn = readSnapshots();
+      document.querySelectorAll(".rail button[data-app]").forEach((b) => {
+        const a = b.dataset.app;
+        let s = b.querySelector("small.stat");
+        if (!s) { s = document.createElement("small"); s.className = "stat"; b.appendChild(s); }
+        s.textContent = a === "hub" ? `${buildBriefing().items.length + buildBriefing().rems.length} attività` : (sn[a] ? statLine(a, sn[a].data) : (BRIEF_NAMES[a] ? "non collegata" : "da collegare"));
+      });
+    }
+    const _setApp = setApp;
+    setApp = function (app) { _setApp(app); renderBriefing(); refreshStats(); };
+    window.addEventListener("storage", () => { renderBriefing(); renderMemPanel(); refreshStats(); });
+    renderMemPanel(); checkDue();
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { renderBriefing(); refreshStats(); } });
 
     setApp("hub");
     renderChips();
