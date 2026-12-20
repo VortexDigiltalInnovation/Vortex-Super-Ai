@@ -1,9 +1,11 @@
-/* Super AI Hub — Service Worker v10 */
-const CACHE = "super-ai-hub-v10";
+/* Super AI Hub — Service Worker v14 */
+const CACHE = "super-ai-hub-v14";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
+  "./config.js",
+  "./hub-bridge.js",
   "./icon-192.png",
   "./icon-512.png",
   "./logo.jpg",

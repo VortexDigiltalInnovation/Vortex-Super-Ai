@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Super AI Hub</title>
   <meta name="description" content="Orchestratore vocale multi-app con wake word e Worker LLM" />
-  <meta name="theme-color" content="#07060c" />
+  <meta name="theme-color" content="#07060c" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#f6f3ee" media="(prefers-color-scheme: light)" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -832,6 +833,64 @@
       .search-bar { padding: 8px 0; background: transparent; border: none; }
     }
 
+
+    /* ===== v2 mobile-first: palette, bottom nav, safe-area, skeleton ===== */
+    :root{--bar-bg:rgba(8,6,14,.92);--surface:rgba(255,246,237,.06);--line:rgba(255,246,237,.14);--nav-h:64px}
+    @media (prefers-color-scheme:light){:root{--ink:#f6f3ee;--ink-2:#ece7df;--fog:rgba(22,18,30,.92);--fog-dim:rgba(22,18,30,.62);--coral:#d9391a;--acid:#5f7f00;--violet:#6a3df0;--cyan:#067a92;--glass:rgba(255,255,255,.72);--glass-edge:rgba(22,18,30,.12);--bar-bg:rgba(246,243,238,.92);--surface:rgba(22,18,30,.05);--line:rgba(22,18,30,.14)}}
+    .bnav{display:none}
+    .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+    .sk{border-radius:12px;background:linear-gradient(90deg,var(--surface) 25%,var(--line) 50%,var(--surface) 75%);background-size:200% 100%;animation:sk 1.2s linear infinite}
+    @keyframes sk{to{background-position:-200% 0}}
+    @media (prefers-reduced-motion:reduce){.sk{animation:none}}
+    @media (max-width:980px){
+      body{padding-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom,0px) + 80px)}
+      .brand-wrap{padding-top:calc(12px + env(safe-area-inset-top,0px)) !important;padding-left:calc(14px + env(safe-area-inset-left,0px)) !important;background:var(--bar-bg) !important;border-bottom:1px solid var(--line) !important}
+      .bnav{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;z-index:60;padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));background:var(--bar-bg);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--line)}
+      .bnav button{min-height:52px;min-width:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:0;border-radius:14px;color:var(--fog-dim);font:700 11px var(--font-display);letter-spacing:.04em;-webkit-tap-highlight-color:transparent;transition:transform .12s,background .2s,color .2s}
+      .bnav button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+      .bnav button[aria-selected="true"]{color:var(--cyan);background:var(--surface)}
+      .bnav button:active{transform:scale(.94)}
+
+      /* una sola "schermata" per volta, come un'app nativa */
+      .rail,.worker-bar,.voice-bar,.top,.ctx-bar,#stage-card,.comp{display:none !important}
+      body[data-tab="hub"] .ctx-bar{display:flex !important}
+      body[data-tab="hub"] #stage-card{display:block !important}
+      body[data-tab="hub"] .comp{display:flex !important}
+      body[data-tab="apps"] .rail{display:grid !important;grid-template-columns:1fr 1fr;gap:10px;padding:14px !important;overflow:visible !important}
+      body[data-tab="voice"] .top,body[data-tab="settings"] .top{display:flex !important}
+      body[data-tab="voice"] .voice-bar,body[data-tab="settings"] .worker-bar{display:flex !important}
+      body .rail button,body .rail button:nth-child(n){min-height:76px;height:auto !important;border-radius:18px !important;background:var(--surface) !important;border:1px solid var(--line) !important;color:var(--fog) !important;font-size:15px !important;width:auto !important}
+      body .rail button.active{border-color:var(--cyan) !important;color:var(--cyan) !important}
+
+      /* touch target >= 44px */
+      .pill,.chip,.btn,.quick-card,.top button{min-height:44px}
+      .quick-card{min-height:72px}
+      .comp{position:fixed !important;left:0;right:0;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom,0px)) !important;margin:0 max(14px,env(safe-area-inset-left,0px)) 8px !important;z-index:50;background:var(--bar-bg) !important;border:1px solid var(--line) !important}
+      .comp input{flex:1;min-width:0}
+      .quick-grid{grid-template-columns:1fr 1fr}
+
+      /* palette coerente light/dark */
+      .pill,.chip,.quick-card,.mini{background:var(--surface) !important;border:1px solid var(--line) !important;color:var(--fog) !important}
+      .panel,.card{background:var(--glass) !important;border-color:var(--glass-edge) !important}
+      input,select{background:var(--surface) !important;color:var(--fog) !important;border:1px solid var(--line) !important}
+    }
+
+    /* ===== ascolto continuo ===== */
+    .mic-stage{display:none;flex-direction:column;align-items:center;gap:12px;padding:28px 14px;text-align:center}
+    .mic-note{margin:0;font-size:12px;color:var(--fog-dim);max-width:32ch;line-height:1.45}
+    #mic-caption{margin:0;font-size:15px;font-weight:700}
+    .mic-btn{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--fog);position:relative;padding:0;-webkit-tap-highlight-color:transparent}
+    .mic-btn svg{stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    #mic-big{width:120px;height:120px}#mic-big svg{width:48px;height:48px}
+    .mic-fab{width:44px;height:44px;flex:none;margin-right:6px}.mic-fab svg{width:22px;height:22px}
+    .mic-btn.on{border-color:var(--cyan);color:var(--cyan);background:rgba(61,231,255,.14)}
+    #mic-big.on::after{content:"";position:absolute;inset:-8px;border-radius:50%;border:2px solid var(--cyan);opacity:.5;animation:mping 1.6s ease-out infinite}
+    @keyframes mping{to{transform:scale(1.25);opacity:0}}
+    @media (prefers-reduced-motion:reduce){#mic-big.on::after{animation:none}}
+    @media (min-width:981px){.mic-fab{display:none}}
+    @media (max-width:980px){body[data-tab="voice"] .mic-stage{display:flex}}
+  /* token già in config.js: niente campi, solo stato e test */
+    body.worker-auto .worker-bar > label, body.worker-auto .worker-bar > input, body.worker-auto .worker-bar > select { display: none !important; }
   </style>
 </head>
 <body>
@@ -865,9 +924,12 @@
     <aside class="rail">
       <button class="active" data-app="hub" type="button">Hub</button>
       <button data-app="bio" type="button">Bio</button>
-      <button data-app="vortex" type="button">Vortex</button>
+      <button data-app="vortex" type="button">Study</button>
       <button data-app="stylista" type="button">Style</button>
       <button data-app="neura" type="button">Neura</button>
+      <button data-app="timeflow" type="button">TimeFlow</button>
+      <button data-app="vortexhub" type="button">Conti</button>
+      <button data-app="zaino" type="button">Zaino</button>
     </aside>
 
     <main class="stage">
@@ -890,9 +952,14 @@
         <span class="worker-status" id="worker-status">Non configurato</span>
       </div>
 
+      <section class="mic-stage" id="mic-stage">
+        <button type="button" class="mic-btn" id="mic-big" aria-pressed="false" aria-label="Attiva o disattiva ascolto continuo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
+        <p id="mic-caption">Tocca per attivare l'ascolto continuo</p>
+        <p class="mic-note">Resta in ascolto finché l'app è aperta e lo schermo è acceso. Dopo ogni risposta puoi continuare a parlare senza ripetere la wake word.</p>
+      </section>
       <div class="voice-bar panel">
         <label for="wake-word">Wake word</label>
-        <input id="wake-word" type="text" value="Ehi, Vortex" maxlength="40" style="width:140px" />
+        <input id="wake-word" type="text" value="Ehi, Jarvis" maxlength="40" style="width:140px" />
         <span class="voice-status" id="voice-status">Inattivo</span>
         <span id="heard-line" style="font-family:var(--font-m);font-size:11px;color:var(--cyan);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Udito: —</span>
         <button class="pill" id="speak-last" type="button">Ripeti</button>
@@ -920,10 +987,18 @@
     </aside>
 
     <form class="comp panel" id="composer">
-      <input id="prompt-input" type="text" placeholder="Scrivi, usa un preset, oppure parla dopo «Ehi, Vortex»…" />
+      <button type="button" class="mic-btn mic-fab" id="mic-fab" aria-pressed="false" aria-label="Ascolto continuo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
+      <input id="prompt-input" type="text" placeholder="Scrivi, usa un preset, oppure parla dopo «Ehi, Jarvis»…" />
       <button class="btn primary" type="submit">Invia</button>
     </form>
   </div>
+
+  <nav class="bnav" id="bnav" role="tablist" aria-label="Navigazione principale">
+    <button type="button" role="tab" data-tab="hub" aria-selected="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9"/></svg><span>Jarvis</span></button>
+    <button type="button" role="tab" data-tab="apps" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg><span>App</span></button>
+    <button type="button" role="tab" data-tab="voice" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span>Voce</span></button>
+    <button type="button" role="tab" data-tab="settings" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg><span>Setup</span></button>
+  </nav>
 
   <div class="modal-backdrop" id="confirm-modal" role="dialog" aria-modal="true">
     <div class="modal">
@@ -936,14 +1011,57 @@
     </div>
   </div>
 
+  <script src="config.js"></script>
   <script>
     const APP_META = {
       hub: { title: "Orchestratore Centrale", scope: "/hub/", desc: "Smista richieste multi-app, valida il JSON schema e coordina l'handoff." },
       bio: { title: "Bio PWA", scope: "/bio/", desc: "Check-in benessere e sintesi. Richiede conferma esplicita per scritture." },
       vortex: { title: "Vortex Study PWA", scope: "/vortex/", desc: "Quiz, scanner esercizi, mappe concettuali e laboratori (lazy-load)." },
       stylista: { title: "Stylista PWA", scope: "/stylista/", desc: "Outfit, guardaroba, trucco e moduli WASM/FaceMesh caricati su richiesta." },
+      timeflow: { title: "TimeFlow PWA", scope: "/timeflow/", desc: "Ore, clienti e compensi con Google Calendar e Drive." },
+      vortexhub: { title: "Vortex Hub PWA", scope: "/vortexhub/", desc: "Conti, rendimento a scadenza di buoni e depositi." },
+      zaino: { title: "Zaino Hero PWA", scope: "/zaino/", desc: "Figurine, bustine, album e missioni." },
       neura: { title: "Neura PWA", scope: "/neura/", desc: "Roleplay linguistico, conversazione e ripasso rapido." },
     };
+
+    const BASE = "https://vortexdigiltalinnovation.github.io/";
+    const APP_URLS = {
+      neura: BASE + "Neura-/",
+      bio: BASE + "Bio/",
+      vortex: BASE + "Vortex-Studio-/",
+      stylista: BASE + "Stylista/",
+    };
+    function appLink(app) {
+      const base = APP_URLS[app];
+      if (!base) return null;
+      const act = (lastPayload?.actions || []).find((a) => a.app === app);
+      if (!act || !act.tool) return base;
+      return base + "?hub_action=" + encodeURIComponent(act.tool) + "&hub_params=" + encodeURIComponent(JSON.stringify(act.params || {}));
+    }
+    // dati condivisi dalle app (stessa origine): riepiloghi in sola lettura pubblicati da hub-bridge.js
+    function readSnapshots() {
+      const out = {};
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (!k || !k.startsWith("hub:") || !k.endsWith(":snapshot")) continue;
+          const v = JSON.parse(localStorage.getItem(k));
+          if (v && v.t && Date.now() - v.t < 30 * 86400000) out[k.slice(4, -9)] = v;
+        }
+      } catch (e) {}
+      return out;
+    }
+    function appContext() {
+      if (privateMode) return "";
+      const snaps = readSnapshots();
+      return Object.entries(snaps).map(([app, v]) => `${app} (agg. ${new Date(v.t).toLocaleString("it-IT")}): ${JSON.stringify(v.data).slice(0, 500)}`).join("\n").slice(0, 2000);
+    }
+    function snapInfo(app) {
+      const v = readSnapshots()[app];
+      if (!v) return "dati non collegati";
+      const m = Math.round((Date.now() - v.t) / 60000);
+      return m < 2 ? "dati aggiornati ora" : m < 120 ? `dati aggiornati ${m} min fa` : `dati aggiornati ${Math.round(m / 60)} h fa`;
+    }
 
     const PRESETS = [
       { label: "Viaggio · Neura + Style", prompt: "Ripasso inglese aeroporto + outfit comodo a strati", scenario: "travel" },
@@ -954,18 +1072,21 @@
     const SYSTEM_PROMPT = `Sei JARVIS, l'orchestratore vocale del Super AI Hub.
 Parli SEMPRE in italiano, tono calmo, preciso, leggermente ironico, da assistente di fiducia (stile Jarvis).
 Formule tipiche: "Certamente.", "Subito.", "Ho predisposto…", "Preferisce che…?", "Fatto."
-Mai verboso. 1-2 frasi massimo nella reply.
+Per i comandi: 1-2 frasi. Per domande, spiegazioni o conversazione rispondi nel merito in 2-4 frasi chiare (primary_app "hub" se nessuna app serve). Ricordi il contesto dei messaggi precedenti.
 
 App:
 - bio: benessere, sonno, energia, check-in
 - vortex: studio, quiz, mappe, esercizi
 - stylista: outfit, taglio, capelli, look, trucco
 - neura: lingue, roleplay, conversazione
+- timeflow: ore lavorate, clienti, compensi, calendario
+- vortexhub: conti, buoni, depositi, rendimento
+- zaino: figurine, bustine, album, missioni
 - hub: coordinamento generico
 
 Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
 {
-  "primary_app": "bio|vortex|stylista|neura|hub",
+  "primary_app": "bio|vortex|stylista|neura|timeflow|vortexhub|zaino|hub",
   "reply": "frase breve in stile Jarvis",
   "actions": [{"app":"...","tool":"...","requires_confirmation":false}],
   "handoff": {"target_app":"...","route":"/...","context_keys":[]}
@@ -982,6 +1103,12 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
     let isListeningForCommand = false;
     let commandTimeout = null;
     let workerOk = false;
+    function setTab(t) {
+      if (!["hub","apps","voice","settings"].includes(t)) t = "hub";
+      document.body.dataset.tab = t;
+      document.querySelectorAll("#bnav button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
+      window.scrollTo({ top: 0 });
+    }
 
     const stageCard = document.getElementById("stage-card");
     const ctxBar = document.getElementById("ctx-bar");
@@ -1271,6 +1398,7 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
     }
 
     function setVoiceUI(state) {
+      try { syncMicUI(); } catch (e) {}
       statusDot.classList.remove("listening", "active");
       voiceStatus.classList.remove("listening", "active", "error");
       document.body.classList.remove("listening-mode", "active-mode");
@@ -1322,11 +1450,16 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
       const preferred = voices.find(v => /it[-_]?IT/i.test(v.lang) && /male|uomo|luca|diego|pietro|stefano|google/i.test(v.name))
         || voices.find(v => /it[-_]?IT/i.test(v.lang));
       if (preferred) u.voice = preferred;
-      u.onend = () => {
-        if (voiceEnabled && recognition) {
-          setTimeout(() => { try { recognition.start(); } catch(e) {} }, 200);
-        }
+      const myId = ++speakId;
+      speaking = true;
+      speakUntil = Date.now() + Math.min(30000, 3000 + text.length * 90);
+      const done = () => {
+        if (myId !== speakId) return;
+        speaking = false;
+        followUpUntil = Date.now() + 9000;
+        if (voiceEnabled) setTimeout(() => { if (voiceEnabled && !recActive && !speaking) startRecognition(); }, 250);
       };
+      u.onend = done; u.onerror = done;
       window.speechSynthesis.speak(u);
       lastReplyText = text;
     }
@@ -1368,7 +1501,7 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
       const meta = APP_META[app] || APP_META.hub;
       const replyText = lastPayload
         ? (lastPayload.reply?.text || lastPayload.reply || "—")
-        : "Sistemi operativi. Usi la ricerca, un comando rapido, oppure dica «Ehi, Vortex».";
+        : "Sistemi operativi. Usi la ricerca, un comando rapido, oppure dica «Ehi, Jarvis».";
       const handoffText = lastPayload?.handoff ? `${lastPayload.handoff.target_app} → ${lastPayload.handoff.route}` : "In attesa";
       const src = lastPayload?.source || "—";
 
@@ -1381,6 +1514,9 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
         { title: "Studio rapido", desc: "Quiz su Vortex", prompt: "Crea un quiz rapido di matematica" },
         { title: "Check-in Bio", desc: "Sonno ed energia", prompt: "Registra un check-in di sonno ed energia" },
         { title: "Inglese", desc: "Sessione Neura", prompt: "Ripasso inglese aeroporto" },
+        { title: "Ore e clienti", desc: "Apri TimeFlow", prompt: "Mostrami le ore e i compensi del mese" },
+        { title: "Conti", desc: "Vortex Hub", prompt: "Calcola il rendimento di un buono a scadenza" },
+        { title: "Figurine", desc: "Zaino Hero", prompt: "Apri una bustina di figurine" },
       ];
 
       const quickHtml = quick.map(q =>
@@ -1403,6 +1539,8 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
             <h3 style="color:var(--cyan)">Messaggio</h3>
             <p style="font-size:17px;line-height:1.5;margin:0">${replyText}</p>
           </div>
+
+          ${appLink(app) ? `<a class="btn primary open-app" href="${appLink(app)}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:48px">Apri ${meta.title}</a><div style="font-size:11px;color:var(--fog-dim);text-align:center;margin-top:-4px">${snapInfo(app)}</div>` : (app !== "hub" ? `<div class="mini"><p style="margin:0;font-size:13px">Indirizzo di questa app non ancora configurato.</p></div>` : "")}
 
           <div class="search-bar panel" style="padding:8px">
             <input id="home-search" type="search" placeholder="Cerca comando… es. taglio, quiz, inglese" />
@@ -1472,6 +1610,10 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
           source: "mock"
         };
       }
+      const mk = (app, text, tool, params, route, keys) => ({ trace_id, primary_app: app, reply: { text, language: "it" }, actions: [{ id: "a1", app, tool, params, requires_confirmation: false }], handoff: { target_app: app, route, context_keys: keys }, source: "mock" });
+      if (/\b(ore|clienti|cliente|compens\w*|fattur\w*|calendario|timeflow|turni?)\b/.test(q)) return mk("timeflow", "Subito. TimeFlow è aperto: ore e compensi a disposizione.", "open_hours", {}, "/timeflow/?view=hours", ["period"]);
+      if (/\b(conti|conto|buono|buoni|deposito|depositi|rendimento|scadenza|vortex hub)\b/.test(q)) return mk("vortexhub", "Certamente. Sezione Conti di Vortex Hub aperta.", "open_accounts", {}, "/vortexhub/?view=conti", ["account"]);
+      if (/\b(figurin\w*|bustin\w*|album|leggendar\w*|zaino|missione)\b/.test(q)) return mk("zaino", "Fatto. Zaino Hero è pronto: bustine e album a disposizione.", "open_album", {}, "/zaino/?view=album", ["album"]);
       // Vortex study
       if (/quiz|matematica|vortex|studio|mappa|compito|esame|ripasso lezione|eserciz/.test(q)) {
         return {
@@ -1508,7 +1650,7 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
       // Generic: echo understanding
       return {
         trace_id, primary_app: "hub",
-        reply: { text: "Ricevuto: «" + prompt.slice(0, 90) + "». Preferisce Bio, Vortex, Stylista o Neura?", language: "it" },
+        reply: { text: "Ricevuto: «" + prompt.slice(0, 90) + "». Su quale delle sue app devo procedere?", language: "it" },
         actions: [],
         handoff: { target_app: "hub", route: "/hub/", context_keys: [] },
         source: "mock"
@@ -1524,7 +1666,8 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
       const body = {
         model,
         messages: [
-          { role: "system", content: SYSTEM_PROMPT },
+          { role: "system", content: SYSTEM_PROMPT + "\nOra locale: " + new Date().toLocaleString("it-IT") + (appContext() ? "\nDati delle app (sola lettura, usali per rispondere; se mancano dillo, non inventare):\n" + appContext() : "") },
+          ...conv.slice(-10),
           { role: "user", content: prompt }
         ],
         temperature: 0.3,
@@ -1629,9 +1772,14 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
       const clean = (prompt || "").trim();
       if (!clean) { logVoice("Prompt vuoto."); return; }
 
-      stageCard.innerHTML = `<div class="app-preview-head"><div><h1>Un momento…</h1><small>elaborazione in corso</small></div><span class="status">processing</span></div>
-        <p style="color:var(--fog-dim)">«${clean.replace(/[<>]/g,"")}»</p>
-        <div class="mini"><h3>Stato</h3><p>Analizzo la richiesta e preparo i sistemi.</p></div>`;
+      stageCard.innerHTML = `<div aria-busy="true" aria-live="polite">
+        <div class="sk" style="height:26px;width:55%"></div>
+        <div class="sk" style="height:12px;width:35%;margin-top:10px"></div>
+        <div class="sk" style="height:96px;margin-top:18px"></div>
+        <div class="sk" style="height:14px;width:80%;margin-top:16px"></div>
+        <div class="sk" style="height:14px;width:60%;margin-top:8px"></div></div>
+        <span class="sr-only">Elaboro la richiesta: ${clean.replace(/[<>]/g,"")}</span>`;
+      setTab("hub");
       logVoice("Comando: «" + clean + "»");
 
       let payload;
@@ -1659,6 +1807,10 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
       }
 
       lastPayload = payload;
+      if (payload.source !== "mock" && payload.reply?.text) {
+        conv.push({ role: "user", content: clean }, { role: "assistant", content: JSON.stringify({ primary_app: payload.primary_app, reply: payload.reply.text }) });
+        if (conv.length > 16) conv.splice(0, conv.length - 16);
+      }
       if (!payload.reply?.text) payload.reply = { text: "Richiesta ricevuta. Riprova con altre parole.", language: "it" };
       lastReplyText = payload.reply.text;
       jsonBox.textContent = JSON.stringify(payload, null, 2);
@@ -1689,7 +1841,7 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
       if (!norm) return null;
 
       // Fuzzy wake variants (STT often mishears)
-      const wakes = new Set([wake, "ehi vortex", "hey vortex", "ei vortex", "ahi vortex", "ok vortex", "vortex"]);
+      const wakes = new Set([wake, "ehi jarvis", "hey jarvis", "ei jarvis", "ok jarvis", "ehi giarvis", "hey giarvis", "jarvis", "giarvis", "garvis", "ehi vortex", "hey vortex", "ok vortex", "vortex"]);
       // Also allow partial: if transcript contains "vortex"
       let foundAt = -1;
       let foundLen = 0;
@@ -1727,6 +1879,34 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
     }
 
     let micGreeted = false;
+    let recActive = false, speaking = false, speakId = 0, speakUntil = 0, followUpUntil = 0, lastStart = 0, wakeLock = null;
+    const conv = []; // memoria della conversazione inviata al worker
+    function syncMicUI() {
+      const on = voiceEnabled;
+      ["mic-fab", "mic-big"].forEach((id) => { const el = document.getElementById(id); if (el) { el.classList.toggle("on", on); el.setAttribute("aria-pressed", String(on)); } });
+      const c = document.getElementById("mic-caption");
+      if (c) c.textContent = !on ? "Tocca per attivare l'ascolto continuo" : (isListeningForCommand ? "Ti ascolto…" : "In ascolto · dì «" + (wakeWordInput.value || "Ehi, Jarvis") + "»");
+    }
+    async function holdScreen(on) {
+      try {
+        if (on && "wakeLock" in navigator && !wakeLock) {
+          wakeLock = await navigator.wakeLock.request("screen");
+          wakeLock.addEventListener("release", () => { wakeLock = null; });
+        } else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+      } catch (e) {}
+    }
+    // guardiano: se il riconoscimento si ferma da solo, lo riavvia
+    setInterval(() => {
+      if (speaking && Date.now() > speakUntil) speaking = false;
+      if (voiceEnabled && !recActive && !speaking && document.visibilityState === "visible" && Date.now() - lastStart > 6000) startRecognition();
+    }, 4000);
+    document.addEventListener("visibilitychange", () => {
+      if (voiceEnabled && document.visibilityState === "visible") {
+        holdScreen(true);
+        if (!recActive && !speaking) startRecognition();
+      }
+    });
+    ["mic-fab", "mic-big"].forEach((id) => document.getElementById(id)?.addEventListener("click", toggleVoice));
 
     function startRecognition() {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1743,6 +1923,7 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
         try { recognition.onend = null; recognition.stop(); } catch (e) {}
       }
 
+      lastStart = Date.now();
       recognition = new SpeechRecognition();
       recognition.lang = "it-IT";
       recognition.continuous = true;
@@ -1750,11 +1931,12 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
       recognition.maxAlternatives = 3;
 
       recognition.onstart = () => {
+        recActive = true;
         isListeningForWake = true;
         setVoiceUI(isListeningForCommand ? "active" : "listening");
         if (!micGreeted) {
           micGreeted = true;
-          logVoice("Sistemi in ascolto. Dica «" + (wakeWordInput.value || "Ehi, Vortex") + "» poi il comando.");
+          logVoice("Sistemi in ascolto. Dica «" + (wakeWordInput.value || "Ehi, Jarvis") + "» poi il comando.");
           try { SFX.listenOpen(); } catch(e) {}
           // short beep only — avoid long TTS that blocks STT
           try { SFX.commandAck(); } catch(e) {}
@@ -1811,7 +1993,9 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
         // Wake word path — only on final results to reduce false triggers
         if (!finalText.trim()) return;
         const phrase = (bestFinal || finalText).trim();
-        const cmd = extractCommand(phrase);
+        let cmd = extractCommand(phrase);
+        // conversazione continua: subito dopo una risposta non serve la wake word
+        if (cmd === null && Date.now() < followUpUntil && phrase.length > 2) cmd = phrase;
         if (cmd === null) {
           // No wake word: ignore (avoid reacting to ambient speech)
           return;
@@ -1836,14 +2020,14 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
               isListeningForCommand = false;
               setVoiceUI("listening");
               logVoice("Nessun comando ricevuto. Ancora in ascolto della wake word.");
-              showHeard("(in attesa di Ehi, Vortex)", "ascolto");
+              showHeard("(in attesa di Ehi, Jarvis)", "ascolto");
             }
           }, 10000);
         }
       };
 
       recognition.onerror = (event) => {
-        if (event.error === "not-allowed") {
+        if (event.error === "not-allowed" || event.error === "service-not-allowed") {
           logVoice("Permesso microfono negato.");
           setVoiceUI("error");
           try { SFX.error(); } catch(e) {}
@@ -1856,10 +2040,11 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
       };
 
       recognition.onend = () => {
+        recActive = false;
         if (voiceEnabled) {
           // restart quietly
           setTimeout(() => {
-            if (!voiceEnabled) return;
+            if (!voiceEnabled || speaking) return;
             try { recognition.start(); } catch (e) {}
           }, 250);
         } else {
@@ -1889,6 +2074,7 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
       voiceToggle.classList.remove("active-voice");
       setVoiceUI("idle");
       stopMicEnergy();
+      holdScreen(false); syncMicUI();
       logVoice("Ascolto disattivato.");
     }
 
@@ -1900,12 +2086,15 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
         voiceToggle.textContent = "Microfono · On";
         voiceToggle.classList.add("active-voice");
         startRecognition();
+        holdScreen(true); syncMicUI();
         startMicEnergy();
         spawnParticles(16);
       }
     }
 
-    document.querySelectorAll(".rail button").forEach((b) => b.addEventListener("click", (e) => { fireRipple(e.clientX, e.clientY); setApp(b.dataset.app); }));
+    document.querySelectorAll(".rail button").forEach((b) => b.addEventListener("click", (e) => { fireRipple(e.clientX, e.clientY); setApp(b.dataset.app); setTab("hub"); }));
+    document.querySelectorAll("#bnav button").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
+    setTab("hub");
     document.getElementById("composer").addEventListener("submit", (e) => {
       e.preventDefault();
       const val = document.getElementById("prompt-input").value.trim();
@@ -1943,6 +2132,10 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
 
     const tokenInput = document.getElementById("worker-token");
     tokenInput.value = sessionStorage.getItem("vortex_token") || "";
+    const CFG = window.HUB_CONFIG || {};
+    if (CFG.workerUrl) document.getElementById("worker-url").value = CFG.workerUrl;
+    if (CFG.model) document.getElementById("worker-model").value = CFG.model;
+    if (CFG.workerToken) { tokenInput.value = CFG.workerToken; document.body.classList.add("worker-auto"); }
     tokenInput.addEventListener("change", () => {
       sessionStorage.setItem("vortex_token", tokenInput.value);
     });
@@ -1960,7 +2153,8 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
         const h = await fetch(`${base}/health`);
         const j = await h.json();
         if (j.ok) {
-          workerStatus.textContent = "Health OK — inserisci Token";
+          workerStatus.textContent = tokenInput.value ? "Worker attivo" : "Health OK — inserisci Token";
+          if (tokenInput.value) workerStatus.className = "worker-status ok";
           logVoice("Worker raggiungibile (Vortex Study AI v" + (j.version || "?") + ").");
         }
       } catch (e) {
