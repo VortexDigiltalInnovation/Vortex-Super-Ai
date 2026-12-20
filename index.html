@@ -2933,5 +2933,89 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
       document.getElementById("install-pwa").style.display = "none";
     });
   </script>
+<script>
+/* Super AI Hub: gesto Indietro di Android */
+/* Gesto/tasto Indietro di Android dentro l'app (v1).
+   Chiude il livello in cima (pannello, finestra), poi torna alla Home dell'app; dalla Home, solo nell'app installata,
+   il primo gesto mostra «Scorri ancora per uscire» e il secondo (entro 2,5 s) esce.
+   Come Bio e Vortex: ogni livello aperto aggiunge una voce alla cronologia, il gesto la toglie e chiude quel livello. */
+(function () {
+  "use strict";
+  if (window.AndroidBack) return;
+  var cfg = null, stack = 0, slack = 0, pend = 0, pendAt = 0, lastExit = 0, raf = 0;
+  function standalone() {
+    try { return (window.matchMedia && (matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches || matchMedia("(display-mode: minimal-ui)").matches)) || navigator.standalone === true; } catch (e) { return false; }
+  }
+  function openLayer() {
+    for (var i = 0; i < cfg.layers.length; i++) { try { if (cfg.layers[i].open()) return cfg.layers[i]; } catch (e) {} }
+    return null;
+  }
+  function nonHome() { try { return !!(cfg.home && !cfg.home.isHome()); } catch (e) { return false; } }
+  function level() {
+    var n = 0;
+    cfg.layers.forEach(function (l) { try { if (l.open()) n++; } catch (e) {} });
+    return n + (nonHome() ? 1 : 0);
+  }
+  function target() { return level() + (cfg.exit && standalone() ? 1 : 0); }
+  function closeTop() {
+    var l = openLayer();
+    if (l) { try { l.close(); } catch (e) {} return true; }
+    if (nonHome()) { try { cfg.home.go(); } catch (e) {} return true; }
+    return false;
+  }
+  function sync() {
+    var t = target();
+    while (stack < t) { try { history.pushState({ ab: stack + 1 }, ""); } catch (e) { return; } stack++; }
+    if (stack - slack > t) {
+      var d = stack - slack - t;
+      // si torna indietro solo se la voce in cima è nostra: altrimenti (es. il router dell'app ha aggiunto la sua) la si lascia e si assorbe al prossimo gesto
+      if (d === 1 && history.state && history.state.ab === stack) { stack--; pend = 1; pendAt = Date.now(); history.back(); }
+      else slack += d;
+    }
+  }
+  function toast(m) {
+    try {
+      var el = document.createElement("div");
+      el.setAttribute("role", "status");
+      el.textContent = m;
+      el.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 84px);background:rgba(20,20,24,.92);color:#fff;padding:10px 16px;border-radius:999px;font:500 14px/1.2 system-ui,sans-serif;z-index:2147483000;pointer-events:none;opacity:0;transition:opacity .2s";
+      document.body.appendChild(el);
+      requestAnimationFrame(function () { el.style.opacity = "1"; });
+      setTimeout(function () { el.style.opacity = "0"; setTimeout(function () { el.remove(); }, 260); }, 1800);
+    } catch (e) {}
+  }
+  function schedule() { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; sync(); }); }
+  window.addEventListener("popstate", function () {
+    if (!cfg) return;
+    if (pend > 0 && Date.now() - pendAt < 800) { pend--; return; }
+    pend = 0;
+    if (stack > 0) stack--;
+    if (slack > 0) { slack--; sync(); return; }
+    var closed = closeTop();
+    if (!closed && cfg.exit && standalone()) {
+      var now = Date.now();
+      if (now - lastExit < 2500) { stack = 0; history.back(); return; }
+      lastExit = now; toast("Scorri ancora per uscire");
+    }
+    sync();
+  });
+  window.AndroidBack = {
+    v: 1,
+    init: function (c) {
+      cfg = { layers: c.layers || [], home: c.home || null, exit: c.exit !== false };
+      try { new MutationObserver(schedule).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class", "hidden", "style", "open", "aria-hidden"] }); } catch (e) {}
+      document.addEventListener("visibilitychange", schedule);
+      sync();
+    },
+    sync: sync
+  };
+})();
+
+AndroidBack.init({
+  exit:true,
+  layers:[{open:function(){var m=document.getElementById("confirm-modal");return !!m&&m.classList.contains("open");},close:function(){document.getElementById("confirm-no").click();}}],
+  home:{isHome:function(){return typeof activeApp==="undefined"||activeApp==="hub";},go:function(){setApp("hub");}}
+});
+</script>
 </body>
 </html>
