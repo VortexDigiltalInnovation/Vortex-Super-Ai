@@ -935,6 +935,20 @@
     .mem-row button,.rem-done{flex:none;min-width:44px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--fog);font-size:18px;-webkit-tap-highlight-color:transparent}
     .toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top,0px));z-index:200;max-width:min(92vw,420px);padding:12px 16px;border-radius:16px;background:var(--bar-bg);border:1px solid var(--cyan);color:var(--fog);box-shadow:0 8px 30px rgba(0,0,0,.25);font-size:14px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
     @media (max-width:980px){.mem-panel{display:none}body[data-tab="settings"] .mem-panel{display:flex}}
+
+    /* ===== collegamenti ===== */
+    .int-panel{padding:14px;display:flex;flex-direction:column;gap:12px}
+    .int-panel h2{margin:0;font-size:13px;letter-spacing:.12em;text-transform:uppercase}
+    .int-block{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:8px}
+    .int-block b{font-size:14px}.int-block p{margin:0;font-size:12px;color:var(--fog-dim);line-height:1.45}
+    .int-actions{display:flex;gap:8px;flex-wrap:wrap}
+    .int-actions input{flex:1 1 140px;min-width:0;min-height:44px;padding:0 12px;border-radius:12px;font-size:14px}
+    .int-actions button{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--fog);font-weight:700;font-size:14px}
+    @media (max-width:980px){.int-panel{display:none}body[data-tab="settings"] .int-panel{display:flex}}
+
+    .heard-big{margin:0;min-height:2.6em;max-width:34ch;font-size:16px;line-height:1.35;color:var(--cyan);font-weight:600}
+    #cont-btn{min-height:44px;font-size:13px}
+    #cont-btn.on{border-color:var(--cyan) !important;color:var(--cyan) !important}
   </style>
 </head>
 <body>
@@ -996,11 +1010,14 @@
         <span class="worker-status" id="worker-status">Non configurato</span>
       </div>
 
+      <section class="panel int-panel" id="int-panel" aria-label="Collegamenti"></section>
       <section class="panel mem-panel" id="mem-panel" aria-label="Memoria di Jarvis"></section>
       <section class="mic-stage" id="mic-stage">
         <button type="button" class="mic-btn" id="mic-big" aria-pressed="false" aria-label="Attiva o disattiva ascolto continuo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
-        <p id="mic-caption">Tocca per attivare l'ascolto continuo</p>
-        <p class="mic-note">Resta in ascolto finché l'app è aperta e lo schermo è acceso. Dopo ogni risposta puoi continuare a parlare senza ripetere la wake word.</p>
+        <p id="mic-caption">Tocca il microfono e parla</p>
+        <p id="heard-big" class="heard-big" aria-live="polite"></p>
+        <button type="button" class="pill" id="cont-btn" aria-pressed="false">Ascolto continuo con «Ehi, Jarvis»: Off</button>
+        <p class="mic-note">Tocca il microfono, parla e aspetta la risposta. L'ascolto continuo funziona finché l'app è aperta con lo schermo acceso; dopo ogni risposta puoi continuare senza ripetere «Ehi, Jarvis».</p>
       </section>
       <div class="voice-bar panel">
         <label for="wake-word">Wake word</label>
@@ -1207,41 +1224,21 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
     }
 
     async function startMicEnergy() {
-      try {
-        if (!micStream) {
-          micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-        }
-        if (!audioCtx) {
-          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-          const src = audioCtx.createMediaStreamSource(micStream);
-          analyser = audioCtx.createAnalyser();
-          analyser.fftSize = 256;
-          analyser.smoothingTimeConstant = 0.7;
-          src.connect(analyser);
-        }
-        if (audioCtx.state === "suspended") await audioCtx.resume();
-        const data = new Uint8Array(analyser.frequencyBinCount);
-        const loop = () => {
-          if (!analyser) return;
-          analyser.getByteFrequencyData(data);
-          let sum = 0;
-          for (let i = 0; i < data.length; i++) sum += data[i];
-          const avg = sum / data.length / 255; // 0..1
-          const scale = 1 + avg * 0.85;
-          if (vitalR1) vitalR1.style.transform = `scale(${scale})`;
-          if (vitalCore) vitalCore.style.transform = `scale(${1 + avg * 1.6})`;
-          if (avg > 0.22 && Math.random() > 0.7) spawnParticles(2 + Math.floor(avg * 6));
-          rafId = requestAnimationFrame(loop);
-        };
-        cancelAnimationFrame(rafId);
+      // Nessun getUserMedia: un secondo accesso al microfono su Android toglie l'audio al riconoscimento vocale.
+      // Gli anelli reagiscono agli eventi del riconoscitore (voiceLevel).
+      const loop = () => {
+        voiceLevel *= 0.9;
+        const avg = voiceLevel;
+        if (vitalR1) vitalR1.style.transform = `scale(${1 + avg * 0.85})`;
+        if (vitalCore) vitalCore.style.transform = `scale(${1 + avg * 1.6})`;
+        if (avg > 0.22 && Math.random() > 0.7) spawnParticles(2 + Math.floor(avg * 6));
         rafId = requestAnimationFrame(loop);
-      } catch (e) {
-        logVoice("Analisi volume microfono non disponibile.");
-      }
+      };
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(loop);
     }
 
-    
-    let sonarTimer = null;
+        let sonarTimer = null;
     function startSonar() {
       stopSonar();
       try { SFX.sonarPing(); } catch(e) {}
@@ -1502,7 +1499,7 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
         if (myId !== speakId) return;
         speaking = false;
         followUpUntil = Date.now() + 9000;
-        if (voiceEnabled) setTimeout(() => { if (voiceEnabled && !recActive && !speaking) startRecognition(); }, 250);
+        if (voiceEnabled) setTimeout(() => { if (voiceEnabled && !oneShot && !recActive && !speaking) startRecognition(); }, 250);
       };
       u.onend = done; u.onerror = done;
       window.speechSynthesis.speak(u);
@@ -1714,7 +1711,7 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
       const body = {
         model,
         messages: [
-          { role: "system", content: SYSTEM_PROMPT + "\nOra locale: " + new Date().toLocaleString("it-IT") + (appContext() ? "\nDati delle app (sola lettura, usali per rispondere; se mancano dillo, non inventare):\n" + appContext() : "") + (memContext() ? "\nMemoria dell'utente (note e promemoria che ti ha chiesto di ricordare, puoi citarli): " + memContext() : "") },
+          { role: "system", content: SYSTEM_PROMPT + "\nOra locale: " + new Date().toLocaleString("it-IT") + (appContext() ? "\nDati delle app (sola lettura, usali per rispondere; se mancano dillo, non inventare):\n" + appContext() : "") + (extContext() ? "\n" + extContext() : "") + (memContext() ? "\nMemoria dell'utente (note e promemoria che ti ha chiesto di ricordare, puoi citarli): " + memContext() : "") },
           ...conv.slice(-10),
           { role: "user", content: prompt }
         ],
@@ -1832,7 +1829,7 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
 
       let payload;
       const wantWorker = useWorkerChk.checked && document.getElementById("worker-token").value.trim();
-      const localReply = await handleMemoryCommand(clean);
+      const localReply = (await handleMemoryCommand(clean)) || (await handleIntegrationCommand(clean));
 
       if (localReply) {
         payload = localReply;
@@ -1903,6 +1900,10 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
           foundLen = w.length;
         }
       }
+      if (foundAt < 0) {
+        const jm = /(?:^|\s)(?:(?:ehi|ei|hey|ok|ciao|salve|e)\s+)?(?:j|g|gi|y|dj)[aeo]rv[iy]s?(?=\s|$)/.exec(norm);
+        if (jm) { foundAt = jm.index; foundLen = jm[0].length; }
+      }
       if (foundAt < 0 && norm.includes("vortex")) {
         foundAt = norm.indexOf("vortex");
         foundLen = 6;
@@ -1930,14 +1931,84 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
     }
 
     let micGreeted = false;
-    let recActive = false, speaking = false, speakId = 0, speakUntil = 0, followUpUntil = 0, lastStart = 0, wakeLock = null;
+    let oneShot = false, oneRec = null, oneTimer = null, voiceLevel = 0, recActive = false, speaking = false, speakId = 0, speakUntil = 0, followUpUntil = 0, lastStart = 0, wakeLock = null;
     const conv = []; // memoria della conversazione inviata al worker
-    function syncMicUI() {
-      const on = voiceEnabled;
-      ["mic-fab", "mic-big"].forEach((id) => { const el = document.getElementById(id); if (el) { el.classList.toggle("on", on); el.setAttribute("aria-pressed", String(on)); } });
-      const c = document.getElementById("mic-caption");
-      if (c) c.textContent = !on ? "Tocca per attivare l'ascolto continuo" : (isListeningForCommand ? "Ti ascolto…" : "In ascolto · dì «" + (wakeWordInput.value || "Ehi, Jarvis") + "»");
+    function defaultCaption() {
+      return voiceEnabled ? (isListeningForCommand ? "Ti ascolto…" : "Ascolto continuo attivo · dì «" + (wakeWordInput.value || "Ehi, Jarvis") + "»") : "Tocca il microfono e parla";
     }
+    function micMsg(t) {
+      const c = document.getElementById("mic-caption");
+      if (c) { c.textContent = t; c.dataset.until = String(Date.now() + 6000); }
+    }
+    function setHeard(t) {
+      const el = document.getElementById("heard-big"); if (el) el.textContent = t;
+      const h = document.getElementById("heard-line"); if (h) h.textContent = t;
+    }
+    function syncMicUI() {
+      const on = voiceEnabled || oneShot;
+      ["mic-fab", "mic-big"].forEach((id) => { const el = document.getElementById(id); if (el) { el.classList.toggle("on", on); el.setAttribute("aria-pressed", String(on)); } });
+      const cb = document.getElementById("cont-btn");
+      if (cb) { cb.textContent = "Ascolto continuo con «Ehi, Jarvis»: " + (voiceEnabled ? "On" : "Off"); cb.setAttribute("aria-pressed", String(voiceEnabled)); cb.classList.toggle("on", voiceEnabled); }
+      const c = document.getElementById("mic-caption");
+      if (c && !oneShot && Date.now() > +(c.dataset.until || 0)) c.textContent = defaultCaption();
+    }
+    // Tocca e parla: un solo comando, senza parola d'attivazione (il modo più affidabile su telefono)
+    function listenOnce() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { showToast("Riconoscimento vocale non supportato: usa Chrome."); return; }
+      if (oneShot) { try { oneRec && oneRec.stop(); } catch (e) {} return; }
+      const wasCont = voiceEnabled;
+      if (recognition) { try { recognition.onend = null; recognition.stop(); } catch (e) {} recActive = false; }
+      try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {} speaking = false;
+      oneShot = true;
+      let finalText = "", lastInterim = "", errSeen = false;
+      const r = new SR(); oneRec = r;
+      r.lang = "it-IT"; r.continuous = false; r.interimResults = true; r.maxAlternatives = 3;
+      r.onstart = () => { micMsg("Ti ascolto… parla ora"); setHeard("…"); syncMicUI(); startMicEnergy(); };
+      r.onsoundstart = r.onspeechstart = () => { voiceLevel = 0.6; };
+      r.onresult = (ev) => {
+        voiceLevel = Math.max(voiceLevel, 0.5);
+        let interim = "", fin = "";
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+          const res = ev.results[i];
+          if (res.isFinal) {
+            let best = res[0].transcript, sc = res[0].confidence || 0;
+            for (let a = 1; a < res.length; a++) if ((res[a].confidence || 0) > sc) { sc = res[a].confidence; best = res[a].transcript; }
+            fin += best;
+          } else interim += res[0].transcript;
+        }
+        if (interim) { lastInterim = interim; setHeard(interim); }
+        if (fin.trim()) { finalText = fin.trim(); setHeard(finalText); }
+      };
+      r.onerror = (ev) => {
+        errSeen = true; const e = ev.error;
+        if (e === "not-allowed" || e === "service-not-allowed") micMsg("Permesso al microfono negato: abilitalo dalle impostazioni del sito.");
+        else if (e === "no-speech") micMsg("Non ho sentito nulla. Tocca e riprova.");
+        else if (e === "audio-capture") micMsg("Microfono non disponibile o in uso da un'altra app.");
+        else if (e === "network") micMsg("Riconoscimento vocale non raggiungibile: serve internet.");
+        else if (e === "language-not-supported") micMsg("Italiano non supportato dal riconoscimento di questo telefono.");
+        else if (e !== "aborted") micMsg("Errore del microfono: " + e);
+        if (e !== "aborted" && e !== "no-speech") logVoice("Errore microfono: " + e);
+      };
+      r.onend = () => {
+        clearTimeout(oneTimer); oneShot = false; oneRec = null;
+        if (!voiceEnabled) stopMicEnergy();
+        const text = (finalText || (!errSeen ? lastInterim : "")).trim();
+        if (text.length > 1) {
+          micMsg("Elaboro…");
+          document.getElementById("prompt-input").value = text;
+          Promise.resolve(runOrchestrator(text, true)).then(() => micMsg(defaultCaption()));
+        } else if (!errSeen) micMsg("Non ho capito. Tocca e riprova.");
+        syncMicUI();
+        if (wasCont && voiceEnabled) setTimeout(() => { if (!oneShot && !recActive && !speaking) startRecognition(); }, 500);
+      };
+      oneTimer = setTimeout(() => { try { r.stop(); } catch (e) {} }, 12000);
+      try { r.start(); } catch (e) { oneShot = false; micMsg("Impossibile avviare il microfono."); syncMicUI(); }
+    }
+    // suoni e bip solo quando il microfono è fermo: l'audio in uscita disturba il riconoscimento
+    ["listenOpen", "commandAck", "wakeChime", "sonarPing", "error"].forEach((k) => {
+      if (SFX && typeof SFX[k] === "function") { const f = SFX[k].bind(SFX); SFX[k] = (...a) => { if (recActive || oneShot) return; return f(...a); }; }
+    });
     async function holdScreen(on) {
       try {
         if (on && "wakeLock" in navigator && !wakeLock) {
@@ -1949,15 +2020,16 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
     // guardiano: se il riconoscimento si ferma da solo, lo riavvia
     setInterval(() => {
       if (speaking && Date.now() > speakUntil) speaking = false;
-      if (voiceEnabled && !recActive && !speaking && document.visibilityState === "visible" && Date.now() - lastStart > 6000) startRecognition();
+      if (voiceEnabled && !oneShot && !recActive && !speaking && document.visibilityState === "visible" && Date.now() - lastStart > 6000) startRecognition();
     }, 4000);
     document.addEventListener("visibilitychange", () => {
       if (voiceEnabled && document.visibilityState === "visible") {
         holdScreen(true);
-        if (!recActive && !speaking) startRecognition();
+        if (!recActive && !speaking && !oneShot) startRecognition();
       }
     });
-    ["mic-fab", "mic-big"].forEach((id) => document.getElementById(id)?.addEventListener("click", toggleVoice));
+    ["mic-fab", "mic-big"].forEach((id) => document.getElementById(id)?.addEventListener("click", listenOnce));
+    document.getElementById("cont-btn")?.addEventListener("click", toggleVoice);
 
     function startRecognition() {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1994,7 +2066,9 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
         }
       };
 
+      recognition.onsoundstart = recognition.onspeechstart = () => { voiceLevel = 0.6; };
       recognition.onresult = (event) => {
+        voiceLevel = Math.max(voiceLevel, 0.5);
         let interim = "";
         let finalText = "";
         let bestFinal = "";
@@ -2087,6 +2161,8 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
           // ignore
         } else if (event.error !== "no-speech") {
           logVoice("Errore riconoscimento: " + event.error);
+          if (event.error === "network") micMsg("Riconoscimento vocale non raggiungibile: serve internet.");
+          else if (event.error === "audio-capture") micMsg("Microfono non disponibile o in uso da un'altra app.");
         }
       };
 
@@ -2095,7 +2171,7 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
         if (voiceEnabled) {
           // restart quietly
           setTimeout(() => {
-            if (!voiceEnabled || speaking) return;
+            if (!voiceEnabled || speaking || oneShot) return;
             try { recognition.start(); } catch (e) {}
           }, 250);
         } else {
@@ -2317,12 +2393,13 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
       const el = document.getElementById("mem-panel"); if (!el) return;
       const m = memLoad(), rs = memActiveReminders();
       const rrows = rs.map((r) => `<div class="mem-row"><span><b>Promemoria</b> ${memEsc(r.text)}<small>${r.due ? fmtWhen(r.due) : "senza orario"}</small></span><button type="button" data-mem="done" data-id="${r.id}" aria-label="Segna come fatto">✓</button><button type="button" data-mem="del-r" data-id="${r.id}" aria-label="Elimina">×</button></div>`).join("");
-      const nrows = m.notes.map((n) => `<div class="mem-row"><span>${memEsc(n.text)}</span><button type="button" data-mem="del-n" data-id="${n.id}" aria-label="Elimina">×</button></div>`).join("");
+      const nrows = m.notes.map((n) => `<div class="mem-row"><span>${memEsc(n.text)}</span><button type="button" data-mem="share" data-id="${n.id}" aria-label="Invia a Keep o altra app">↗</button><button type="button" data-mem="del-n" data-id="${n.id}" aria-label="Elimina">×</button></div>`).join("");
       el.innerHTML = `<h2>Memoria di Jarvis</h2>${rrows || nrows ? "" : '<p class="brief-note">Vuota. Prova: «Ricordati che…» oppure «Ricordami di… domani alle 18».</p>'}${rrows}${nrows}${rrows || nrows ? '<button type="button" class="pill" data-mem="clear">Cancella tutta la memoria</button>' : ""}<p class="brief-note">Salvata solo su questo dispositivo. I promemoria suonano solo con l\'hub aperto.</p>`;
     }
     document.addEventListener("click", async (e) => {
       const b = e.target.closest("[data-mem],[data-rem-done]"); if (!b) return;
       const mem = memLoad(), id = b.dataset.id, act = b.dataset.mem || "done";
+      if (act === "share") { const nt = mem.notes.find((n) => n.id === id); if (nt) shareNote(nt.text); return; }
       if (act === "done") mem.reminders = mem.reminders.map((r) => r.id === id ? Object.assign({}, r, { done: true }) : r);
       else if (act === "del-r") mem.reminders = mem.reminders.filter((r) => r.id !== id);
       else if (act === "del-n") mem.notes = mem.notes.filter((n) => n.id !== id);
@@ -2349,6 +2426,205 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
     setInterval(checkDue, 15000);
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkDue(); });
 
+
+    // ===== Collegamenti: meteo (Open-Meteo), Google Calendar, invio note a Keep =====
+    const WX_LOC = "hub:weather:loc";
+    const WMO = { 0: "sereno", 1: "quasi sereno", 2: "parzialmente nuvoloso", 3: "coperto", 45: "nebbia", 48: "nebbia", 51: "pioggerella", 53: "pioggerella", 55: "pioggerella fitta", 56: "pioggia gelata", 57: "pioggia gelata", 61: "pioggia debole", 63: "pioggia", 65: "pioggia forte", 66: "pioggia gelata", 67: "pioggia gelata", 71: "neve debole", 73: "neve", 75: "neve forte", 77: "nevischio", 80: "rovesci", 81: "rovesci", 82: "rovesci violenti", 85: "rovesci di neve", 86: "rovesci di neve", 95: "temporale", 96: "temporale con grandine", 99: "temporale con grandine" };
+    let wxData = null, wxAt = 0;
+    function wxLoc() { try { return JSON.parse(localStorage.getItem(WX_LOC)); } catch (e) { return null; } }
+    async function wxGeocode(name) {
+      const r = await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&language=it&name=" + encodeURIComponent(name));
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const g = ((await r.json()).results || [])[0];
+      if (!g) return null;
+      const loc = { lat: g.latitude, lon: g.longitude, name: g.name };
+      localStorage.setItem(WX_LOC, JSON.stringify(loc)); wxData = null; return loc;
+    }
+    function wxLocate() {
+      return new Promise((res, rej) => {
+        if (!navigator.geolocation) return rej(new Error("posizione non disponibile"));
+        navigator.geolocation.getCurrentPosition((pos) => {
+          const loc = { lat: +pos.coords.latitude.toFixed(3), lon: +pos.coords.longitude.toFixed(3), name: "la tua posizione" };
+          localStorage.setItem(WX_LOC, JSON.stringify(loc)); wxData = null; res(loc);
+        }, (e) => rej(new Error(e.code === 1 ? "permesso negato" : "posizione non trovata")), { timeout: 10000 });
+      });
+    }
+    async function wxLoad(force) {
+      const loc = wxLoc(); if (!loc) return null;
+      if (!force && wxData && Date.now() - wxAt < 20 * 60000) return wxData;
+      const u = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&current=temperature_2m,weather_code&hourly=precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=3`;
+      const r = await fetch(u); if (!r.ok) throw new Error("HTTP " + r.status);
+      wxData = await r.json(); wxAt = Date.now(); return wxData;
+    }
+    async function wxRefresh(force) { try { await wxLoad(force); renderBriefing(); } catch (e) {} }
+    function wxRainFrom(i) {
+      if (!wxData || !wxData.hourly) return null;
+      const day = wxData.daily.time[i], nowH = new Date().getHours();
+      for (let k = 0; k < wxData.hourly.time.length; k++) {
+        const t = wxData.hourly.time[k]; if (t.slice(0, 10) !== day) continue;
+        const h = +t.slice(11, 13); if (i === 0 && h < nowH) continue;
+        if ((wxData.hourly.precipitation_probability[k] || 0) >= 50) return h;
+      }
+      return null;
+    }
+    function wxDay(i) {
+      const d = wxData.daily;
+      return { desc: WMO[d.weather_code[i]] || "variabile", max: Math.round(d.temperature_2m_max[i]), min: Math.round(d.temperature_2m_min[i]), pop: d.precipitation_probability_max[i] || 0, rain: wxRainFrom(i) };
+    }
+    function wxBrief() {
+      if (!wxData || !wxData.current) return null;
+      const x = wxDay(0), cur = Math.round(wxData.current.temperature_2m);
+      const rain = x.rain !== null ? `pioggia dalle ${x.rain}` : (x.pop >= 50 ? "possibile pioggia" : "");
+      return { text: `${cur}° · ${x.desc}${rain ? " · " + rain : ""}`, say: `fuori ci sono ${cur} gradi, ${x.desc}${rain ? ", " + rain : ""}`, umbrella: x.pop >= 50 };
+    }
+    function wxAnswer(i, askRain) {
+      const loc = wxLoc(), x = wxDay(i), lbl = ["oggi", "domani", "dopodomani"][i], where = loc.name === "la tua posizione" ? "" : " a " + loc.name;
+      const umb = x.pop >= 50 ? (x.rain !== null && i === 0 ? ` Porta l'ombrello: pioggia probabile dalle ${x.rain}.` : " Porta l'ombrello: pioggia probabile.") : (askRain ? " Non dovresti aver bisogno dell'ombrello." : "");
+      return `${lbl[0].toUpperCase() + lbl.slice(1)}${where}: ${x.desc}, tra ${x.min} e ${x.max} gradi, probabilità di pioggia ${x.pop}%.${umb}`;
+    }
+
+    const G_SCOPE = "https://www.googleapis.com/auth/calendar.events";
+    let gTok = null, gExp = 0, gEv = null, gEvAt = 0;
+    try { const sv = JSON.parse(sessionStorage.getItem("hub:gtok")); if (sv && sv.exp > Date.now()) { gTok = sv.tok; gExp = sv.exp; } } catch (e) {}
+    function gClientId() { return (CFG && CFG.googleClientId) || localStorage.getItem("hub:gclient") || ""; }
+    function gValid() { return !!gTok && Date.now() < gExp - 60000; }
+    function gWas() { return localStorage.getItem("hub:gconnected") === "1"; }
+    function gisReady() { return !!(window.google && google.accounts && google.accounts.oauth2); }
+    function loadGIS() {
+      return new Promise((res, rej) => {
+        if (gisReady()) return res();
+        const sc = document.createElement("script"); sc.src = "https://accounts.google.com/gsi/client"; sc.async = true;
+        sc.onload = () => res(); sc.onerror = () => rej(new Error("Google non raggiungibile")); document.head.appendChild(sc);
+      });
+    }
+    function gConnect() {
+      const id = gClientId(); if (!id) { showToast("Inserisci prima il Client ID Google nel pannello Collegamenti."); return; }
+      const go = () => {
+        const tc = google.accounts.oauth2.initTokenClient({
+          client_id: id, scope: G_SCOPE,
+          callback: (r) => {
+            if (r && r.access_token) {
+              gTok = r.access_token; gExp = Date.now() + (r.expires_in || 3600) * 1000;
+              try { sessionStorage.setItem("hub:gtok", JSON.stringify({ tok: gTok, exp: gExp })); } catch (e) {}
+              localStorage.setItem("hub:gconnected", "1"); gEv = null; renderIntPanel(); gRefresh(true); renderBriefing(); showToast("Google Calendar collegato.");
+            } else showToast("Collegamento Google non riuscito.");
+          },
+          error_callback: (e) => showToast("Google: " + ((e && e.type) || "errore"))
+        });
+        tc.requestAccessToken({ prompt: gWas() ? "" : "consent" });
+      };
+      if (gisReady()) go(); else loadGIS().then(go).catch((e) => showToast(e.message));
+    }
+    function gDisconnect() {
+      try { if (gTok && gisReady()) google.accounts.oauth2.revoke(gTok, () => {}); } catch (e) {}
+      gTok = null; gExp = 0; gEv = null; try { sessionStorage.removeItem("hub:gtok"); } catch (e) {} localStorage.removeItem("hub:gconnected"); renderIntPanel(); renderBriefing();
+    }
+    async function gApi(path, opt) {
+      const r = await fetch("https://www.googleapis.com/calendar/v3" + path, Object.assign({ headers: { Authorization: "Bearer " + gTok, "Content-Type": "application/json" } }, opt || {}));
+      if (r.status === 401) { gTok = null; gExp = 0; renderIntPanel(); renderBriefing(); throw new Error("sessione Google scaduta: tocca «Riconnetti»"); }
+      if (!r.ok) throw new Error("Calendar HTTP " + r.status);
+      return r.json();
+    }
+    async function gEvents(from, to) {
+      const j = await gApi("/calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=20&timeMin=" + encodeURIComponent(new Date(from).toISOString()) + "&timeMax=" + encodeURIComponent(new Date(to).toISOString()));
+      return (j.items || []).map((e) => ({ id: e.id, title: e.summary || "(senza titolo)", start: e.start && e.start.dateTime ? Date.parse(e.start.dateTime) : Date.parse(((e.start && e.start.date) || "") + "T00:00:00"), allDay: !(e.start && e.start.dateTime), link: e.htmlLink }));
+    }
+    async function gRefresh(force) {
+      if (!gValid()) return;
+      if (!force && gEv && Date.now() - gEvAt < 10 * 60000) return;
+      try { gEv = await gEvents(Date.now() - 3600000, Date.now() + 48 * 3600000); gEvAt = Date.now(); renderBriefing(); } catch (e) {}
+    }
+    function evTime(e) { return e.allDay ? "tutto il giorno" : new Date(e.start).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }); }
+    function calUpcoming() {
+      if (!gEv) return [];
+      const end = new Date(); end.setHours(23, 59, 59, 999);
+      return gEv.filter((e) => e.start >= Date.now() - 1800000 && e.start <= end.getTime()).slice(0, 3);
+    }
+    function extContext() {
+      if (privateMode) return "";
+      const parts = [], loc = wxLoc();
+      if (wxData && loc) { try { parts.push("Meteo (" + loc.name + "): " + [0, 1, 2].map((i) => wxAnswer(i, false)).join(" ")); } catch (e) {} }
+      if (gEv && gEv.length) parts.push("Calendario Google (prossime 48 ore): " + gEv.slice(0, 10).map((e) => new Date(e.start).toLocaleDateString("it-IT", { weekday: "short", day: "numeric" }) + " " + evTime(e) + " " + e.title).join(" | "));
+      return parts.join("\n").slice(0, 1500);
+    }
+    function shareNote(text) {
+      if (navigator.share) navigator.share({ title: "Nota da Jarvis", text }).catch(() => {});
+      else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => showToast("Nota copiata: incollala in Keep."));
+    }
+    async function handleIntegrationCommand(raw) {
+      const q = raw.trim().replace(/^(jarvis|ehi jarvis)[,\s]+/i, "").replace(/[.!?]+$/, "");
+      let m;
+      if ((m = q.match(/^imposta (?:la )?citt[àa]\s+(.+)$/i))) {
+        try { const loc = await wxGeocode(m[1].trim()); if (!loc) return localPayload("Non trovo «" + m[1].trim() + "». Prova con un altro nome."); wxRefresh(true); renderIntPanel(); return localPayload("Ok, userò " + loc.name + " per il meteo.", "weather.setcity", { city: loc.name }); }
+        catch (e) { return localPayload("Non riesco a cercare la città: " + e.message); }
+      }
+      if (/\b(?:aggiungi|metti|segna|crea|fissa|inserisci)\b.*\b(?:in|sul|nel|nell')\s*(?:calendario|agenda)\b/i.test(q) || /^(?:aggiungi|crea|fissa) (?:un |l')?(?:evento|appuntamento)\b/i.test(q)) {
+        if (!gValid()) return localPayload(gWas() ? "La sessione Google è scaduta: tocca «Riconnetti» nella scheda Oggi o in Setup." : "Per usare il calendario collega Google Calendar dalla scheda Setup.");
+        const rest = q.replace(/^(?:aggiungi|metti|segna|crea|fissa|inserisci)\s+/i, "").replace(/\b(?:in|sul|nel|nell')\s*(?:calendario|agenda)\b/i, " ").replace(/^(?:un |l')?(?:evento|appuntamento)\s*/i, "");
+        const w = parseWhen(rest);
+        if (!w.text) return localPayload("Cosa devo aggiungere in calendario?");
+        if (!w.due) return localPayload("Quando? Ripeti con un giorno e un'ora, ad esempio «domani alle 15».");
+        if (!(await askConfirm(`Aggiungo «${w.text}» al calendario ${fmtWhen(w.due)}?`))) return localPayload("Va bene, non aggiungo nulla.");
+        try {
+          const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+          await gApi("/calendars/primary/events", { method: "POST", body: JSON.stringify({ summary: w.text, start: { dateTime: new Date(w.due).toISOString(), timeZone: tz }, end: { dateTime: new Date(w.due + 3600000).toISOString(), timeZone: tz } }) });
+          gEv = null; gRefresh(true);
+          return localPayload(`Fatto: «${w.text}» è in calendario ${fmtWhen(w.due)}.`, "calendar.add", { title: w.text, start: w.due });
+        } catch (e) { return localPayload("Non sono riuscito ad aggiungerlo: " + e.message); }
+      }
+      if (/\b(agenda|calendario|appuntamenti|impegni)\b/i.test(q) || /\bcosa ho (?:oggi|domani|stasera|dopodomani|questa settimana)\b/i.test(q) || /\bsono libero\b/i.test(q)) {
+        if (!gValid()) return localPayload(gWas() ? "La sessione Google è scaduta: tocca «Riconnetti» nella scheda Oggi o in Setup." : "Per leggere l'agenda collega Google Calendar dalla scheda Setup.");
+        const base = new Date(); base.setHours(0, 0, 0, 0);
+        let off = /\bdopodomani\b/i.test(q) ? 2 : /\bdomani\b/i.test(q) ? 1 : 0, span = /\b(settimana|prossimi giorni)\b/i.test(q) ? 7 : 1;
+        const from = base.getTime() + off * 86400000, to = from + span * 86400000;
+        try {
+          const ev = await gEvents(from, to), lbl = span > 1 ? "nei prossimi 7 giorni" : ["oggi", "domani", "dopodomani"][off];
+          if (!ev.length) return localPayload(`Non hai impegni ${lbl}.`, "calendar.list", { count: 0 });
+          return localPayload(`Hai ${ev.length} ${ev.length === 1 ? "impegno" : "impegni"} ${lbl}: ` + ev.slice(0, 6).map((e) => (span > 1 ? new Date(e.start).toLocaleDateString("it-IT", { weekday: "short", day: "numeric" }) + " " : "") + evTime(e) + " " + e.title).join("; ") + ".", "calendar.list", { count: ev.length });
+        } catch (e) { return localPayload("Non riesco a leggere il calendario: " + e.message); }
+      }
+      if (/\b(meteo|che tempo fa|che tempo far[àa]|previsioni|ombrello|piove|piover[àa]|temperatura|fa freddo|fa caldo)\b/i.test(q)) {
+        if (!wxLoc()) return localPayload("Dimmi la città, ad esempio «imposta città Roma», oppure usa la posizione dal pannello Collegamenti in Setup.");
+        try {
+          await wxLoad(); const i = /\bdopodomani\b/i.test(q) ? 2 : /\bdomani\b/i.test(q) ? 1 : 0;
+          return localPayload(wxAnswer(i, /\b(ombrello|piove|piover)/i.test(q)), "weather.get", { day: i });
+        } catch (e) { return localPayload("Non riesco a leggere il meteo: " + e.message); }
+      }
+      if (/\bkeep\b/i.test(q)) {
+        const nt = q.match(/^(?:salva|manda|metti|invia|aggiungi|scrivi)\s+(?:su|in|a|nel)\s+keep\s*(?:che |di |la |il |lo )?(.*)$/i);
+        if (nt && nt[1].trim()) {
+          const mem = memLoad(); mem.notes.push({ id: "n" + Date.now(), text: nt[1].trim(), t: Date.now() }); memSave(mem); afterMemChange();
+          return localPayload(`Ho salvato la nota «${nt[1].trim()}» nella mia memoria. Google Keep non permette ad altre app di scrivere direttamente: aprila in Setup e tocca ↗ per inviarla a Keep.`, "memory.note", { text: nt[1].trim() });
+        }
+        return localPayload("Google Keep non offre accesso agli appunti personali ad altre app. Posso tenere le note nella mia memoria e inviartele a Keep con il pulsante ↗ in Setup.");
+      }
+      return null;
+    }
+    function renderIntPanel() {
+      const el = document.getElementById("int-panel"); if (!el) return;
+      const loc = wxLoc(), id = gClientId();
+      const gs = gValid() ? "Collegato." : (gWas() ? "Sessione scaduta: tocca Riconnetti." : "Non collegato.");
+      el.innerHTML = `<h2>Collegamenti</h2>
+        <div class="int-block"><b>Meteo</b><p>${loc ? "Località: " + memEsc(loc.name) : "Nessuna località impostata."}</p>
+          <div class="int-actions"><button type="button" data-int="wx-geo">Usa la mia posizione</button></div>
+          <div class="int-actions"><input id="wx-city" type="text" placeholder="Oppure scrivi la città" aria-label="Città"><button type="button" data-int="wx-city">Imposta</button></div></div>
+        <div class="int-block"><b>Google Calendar</b><p>${gs} Legge l'agenda e aggiunge eventi solo dopo la tua conferma.</p>
+          ${CFG && CFG.googleClientId ? "" : `<div class="int-actions"><input id="g-client" type="text" placeholder="Client ID Google (…apps.googleusercontent.com)" aria-label="Client ID Google" value="${memEsc(id)}"><button type="button" data-int="g-save">Salva</button></div>`}
+          <div class="int-actions">${gValid() ? '<button type="button" data-int="g-off">Scollega</button>' : `<button type="button" data-int="g-on">${gWas() ? "Riconnetti" : "Collega Google Calendar"}</button>`}</div></div>
+        <div class="int-block"><b>Google Keep</b><p>Keep non permette ad altre app di leggere o scrivere i tuoi appunti. Le note di Jarvis le puoi inviare a Keep con il pulsante ↗ nel pannello Memoria.</p></div>`;
+    }
+    document.addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-int]"); if (!b) return;
+      const a = b.dataset.int;
+      if (a === "g-on") gConnect();
+      else if (a === "g-off") gDisconnect();
+      else if (a === "g-save") { const v = (document.getElementById("g-client").value || "").trim(); if (v) localStorage.setItem("hub:gclient", v); else localStorage.removeItem("hub:gclient"); showToast(v ? "Client ID salvato." : "Client ID rimosso."); if (v) loadGIS().catch(() => {}); renderIntPanel(); }
+      else if (a === "wx-city") { const v = (document.getElementById("wx-city").value || "").trim(); if (!v) return; try { const loc = await wxGeocode(v); showToast(loc ? "Località impostata: " + loc.name : "Città non trovata."); if (loc) wxRefresh(true); } catch (er) { showToast("Errore: " + er.message); } renderIntPanel(); }
+      else if (a === "wx-geo") { try { const loc = await wxLocate(); showToast("Posizione impostata."); wxRefresh(true); } catch (er) { showToast("Posizione: " + er.message); } renderIntPanel(); }
+    });
+    setInterval(() => { wxRefresh(); gRefresh(); }, 10 * 60000);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { wxRefresh(); gRefresh(); renderIntPanel(); } });
+
     // ===== Briefing "Oggi" e statistiche dalle app collegate =====
     const BRIEF_NAMES = { bio: "Bio", vortex: "Vortex Study", neura: "Neura", stylista: "Stylista" };
     function actionLink(app, tool, params) {
@@ -2360,6 +2636,7 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
     function buildBriefing() {
       const sn = readSnapshots(), d = (a) => sn[a] && sn[a].data, items = [];
       const rems = memActiveReminders().filter((r) => !r.due || r.due < Date.now() + 86400000);
+      const wx = wxBrief(), ev = calUpcoming();
       const v = d("vortex");
       if (v && v.carte_da_ripassare > 0) items.push({ app: "vortex", tool: "open_review", text: `${v.carte_da_ripassare} carte da ripassare`, say: `${v.carte_da_ripassare} carte da ripassare in Vortex Study` });
       const n = d("neura");
@@ -2374,24 +2651,33 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
         ? { app: "stylista", tool: "suggest_outfit", text: `${st.capi_in_armadio} capi: scegli l'outfit di oggi`, say: "puoi scegliere l'outfit di oggi in Stylista" }
         : { app: "stylista", tool: "open_wardrobe", text: "armadio vuoto: aggiungi i primi capi", say: "in Stylista l'armadio è ancora vuoto" });
       const missing = Object.keys(BRIEF_NAMES).filter((a) => !sn[a]);
-      return { items, rems, missing, linked: Object.keys(sn).length };
+      return { items, rems, wx, ev, missing, linked: Object.keys(sn).length };
     }
     function briefingText() {
-      const { items, rems, linked } = buildBriefing();
-      const bits = rems.map((r) => `promemoria: ${r.text}${r.due ? " " + fmtWhen(r.due) : ""}`).concat(items.map((i) => i.say));
+      const { items, rems, wx, ev, linked } = buildBriefing();
+      const bits = [];
+      if (wx) bits.push(wx.say + (wx.umbrella ? ", porta l'ombrello" : ""));
+      ev.forEach((e) => bits.push(`alle ${evTime(e)} hai ${e.title}`));
+      rems.forEach((r) => bits.push(`promemoria: ${r.text}${r.due ? " " + fmtWhen(r.due) : ""}`));
+      items.forEach((i) => bits.push(i.say));
       if (!bits.length) return greeting() + (linked ? ". Per ora è tutto in ordine, non hai nulla di urgente." : ". Non vedo ancora dati dalle app: aprile una volta e le collego.");
       return greeting() + ". Oggi: " + bits.join("; ") + ".";
     }
     function renderBriefing() {
       const el = document.getElementById("briefing");
       if (!el) return;
-      const { items, rems, missing, linked } = buildBriefing();
+      const { items, rems, wx, ev, missing, linked } = buildBriefing();
+      const wxRow = wx ? `<div class="brief-row"><small>Meteo</small><span>${memEsc(wx.text)}${wx.umbrella ? " · ☂" : ""}</span></div>` : "";
+      const evRows = ev.map((e) => `<a class="brief-row" href="${e.link ? memEsc(e.link) : "https://calendar.google.com/"}" target="_blank" rel="noopener"><small>Calendario</small><span>${evTime(e)} · ${memEsc(e.title)}</span><b aria-hidden="true">›</b></a>`).join("");
+      const reconnect = gWas() && !gValid() ? `<div class="brief-row"><small>Calendario</small><span>Sessione Google scaduta</span><button type="button" class="rem-done" data-int="g-on" style="min-width:auto;padding:0 12px;font-size:13px">Riconnetti</button></div>` : "";
       const remRows = rems.map((r) => `<div class="brief-row"><small>Promemoria</small><span>${memEsc(r.text)}${r.due ? " · " + fmtWhen(r.due) : ""}</span><button type="button" class="rem-done" data-rem-done="1" data-id="${r.id}" aria-label="Segna come fatto">✓</button></div>`).join("");
       const rows = items.map((i) => `<a class="brief-row" href="${actionLink(i.app, i.tool, {})}" target="_blank" rel="noopener"><small>${BRIEF_NAMES[i.app]}</small><span>${i.text}</span><b aria-hidden="true">›</b></a>`).join("");
-      const empty = !remRows && !rows ? (linked ? '<p class="brief-note">Tutto in ordine: nulla di urgente.</p>' : '<p class="brief-note">Nessuna app collegata: aprile una volta per vedere qui i tuoi dati.</p>') : "";
+      const any = wxRow || evRows || reconnect || remRows || rows;
+      const empty = !any ? (linked ? '<p class="brief-note">Tutto in ordine: nulla di urgente.</p>' : '<p class="brief-note">Nessuna app collegata: aprile una volta per vedere qui i tuoi dati.</p>') : "";
+      const hint = !wxLoc() && !gWas() ? '<p class="brief-note">Per meteo e agenda vai in Setup → Collegamenti.</p>' : "";
       el.innerHTML = `<div class="brief-head"><strong>Oggi</strong><span>${greeting()}</span></div>
-        ${remRows}${rows}${empty}
-        ${linked && missing.length ? `<p class="brief-note">Da collegare: ${missing.map((a) => BRIEF_NAMES[a]).join(", ")}.</p>` : ""}
+        ${wxRow}${evRows}${reconnect}${remRows}${rows}${empty}
+        ${linked && missing.length ? `<p class="brief-note">Da collegare: ${missing.map((a) => BRIEF_NAMES[a]).join(", ")}.</p>` : ""}${hint}
         <button type="button" class="pill" id="brief-say">Leggimi il briefing</button>`;
       document.getElementById("brief-say").addEventListener("click", () => { document.getElementById("prompt-input").value = "Briefing di oggi"; runOrchestrator("Briefing di oggi", false); });
     }
@@ -2408,13 +2694,13 @@ Rispondi SOLO con JSON valido (niente markdown, niente testo fuori):
         const a = b.dataset.app;
         let s = b.querySelector("small.stat");
         if (!s) { s = document.createElement("small"); s.className = "stat"; b.appendChild(s); }
-        s.textContent = a === "hub" ? `${buildBriefing().items.length + buildBriefing().rems.length} attività` : (sn[a] ? statLine(a, sn[a].data) : (BRIEF_NAMES[a] ? "non collegata" : "da collegare"));
+        s.textContent = a === "hub" ? `${buildBriefing().items.length + buildBriefing().rems.length + buildBriefing().ev.length} attività` : (sn[a] ? statLine(a, sn[a].data) : (BRIEF_NAMES[a] ? "non collegata" : "da collegare"));
       });
     }
     const _setApp = setApp;
     setApp = function (app) { _setApp(app); renderBriefing(); refreshStats(); };
     window.addEventListener("storage", () => { renderBriefing(); renderMemPanel(); refreshStats(); });
-    renderMemPanel(); checkDue();
+    renderMemPanel(); renderIntPanel(); checkDue(); wxRefresh(); gRefresh(); if (gClientId()) loadGIS().catch(() => {});
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { renderBriefing(); refreshStats(); } });
 
     setApp("hub");

@@ -3,5 +3,6 @@
 window.HUB_CONFIG = {
   workerUrl: "https://bitter-lab-755f.vortexdigitalinnovation.workers.dev",
   workerToken: "86?!MFMGBN.43",
-  model: "gemini"
+  model: "gemini",
+  googleClientId: "" /* Client ID OAuth di Google (facoltativo: si può inserire anche da Setup) */
 };

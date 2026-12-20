@@ -1,5 +1,5 @@
-/* Super AI Hub — Service Worker v17 */
-const CACHE = "super-ai-hub-v17";
+/* Super AI Hub — Service Worker v19 */
+const CACHE = "super-ai-hub-v19";
 const ASSETS = [
   "./",
   "./index.html",
@@ -39,6 +39,8 @@ self.addEventListener("message", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
+  // meteo, Google e altri siti: sempre rete, mai cache
+  if (url.origin !== self.location.origin) return;
 
   // API / worker: network only
   if (
