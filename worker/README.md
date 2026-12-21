@@ -8,3 +8,7 @@ e conserva `agent.js` e le righe di `main.js` che contengono `maybeAgent` e `aug
 
 Endpoint: `POST /v1/agent`, `POST /v1/chat/completions` con `agent:true` o `model:"jarvis-agent"`, `GET /health` (con `agent`, `tools`, `model`, `search`).
 Aggiungi `"debug": true` al corpo per avere anche `_debug_rounds` (argomenti e risultati dei tool).
+
+
+## Agent v1.1
+Tool aggiuntivi: `news_search`, `fetch_page`. Consigliato `SERPER_API_KEY` per notizie reali.
