@@ -1,5 +1,5 @@
-/* Super AI Hub — Service Worker v39 · 3.3-automations */
-const CACHE = "super-ai-hub-v39";
+/* Super AI Hub — Service Worker v40 · 3.3.1-version-ui */
+const CACHE = "super-ai-hub-v40";
 const ASSETS = [
   "./",
   "./index.html",

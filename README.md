@@ -1,36 +1,18 @@
-# Super AI Hub — v3.3 Automations
+# Super AI Hub — v3.3.1
 
-## Novità
+## Versione in UI
+Accanto al logo interno: badge **v3.3.0** (build SW **v40**).  
+Comando: «che versione» / «stato sistema».
 
-### Regole se → allora
-```
-se email non lette allora modalità lavoro
-se mattina allora prepara la giornata
-```
-Cooldown 30 min. «quali regole» · «valuta regole» · «cancella regole»  
-Notifica quando una regola scatta rientrando nell’app.
+## Correzioni 3.3.1
+- Persona applicata **prima** del render UI e del speak
+- Catena regole con limite profondità (no loop infiniti)
+- Logo `object-fit: cover` nel mark
+- Layout mobile: logo + label + versione in riga
+- Test sintassi JS (PWA, hub-bridge, worker) OK
+- Test unitari regole/condense OK
 
-### Comandi insegnati
-```
-quando dico via esegui modalità lavoro
-insegna briefing lampo = prepara la giornata
-```
-«comandi custom»
+## Stack
+Priorità · ricerca unificata · persona · routine condizionali · regole se/allora · schedule · comandi custom · focus · Gmail/Calendar · OpenJarvis hybrid · offline
 
-### Schedule
-```
-programma routine studio alle 09:30
-```
-Richiede hub in background/aperto. «routine programmate»
-
-### Focus timer
-`focus 25` · `stop focus` · `quanto manca`  
-Notifica a fine timer.
-
-### Riepilogo settimanale
-`riepilogo settimanale` — uso app, routine, memoria, regole.
-
-### Backup
-Esporta/importa anche regole, comandi custom e schedule.
-
-Service Worker **v39**.
+Service Worker **v40**.

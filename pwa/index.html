@@ -111,6 +111,10 @@
       display: grid; place-items: center;
       box-shadow: 0 0 40px rgba(255, 92, 58, 0.35), inset 0 0 20px rgba(255,255,255,0.15);
       position: relative;
+      overflow: hidden;
+    }
+    .mark img {
+      width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block;
     }
     .mark .dot {
       width: 14px; height: 14px; border-radius: 50%;
@@ -137,6 +141,23 @@
       writing-mode: vertical-rl; transform: rotate(180deg);
       font-size: 11px; letter-spacing: 0.28em; text-transform: uppercase;
       color: var(--fog-dim); font-weight: 700;
+    }
+    .brand-version {
+      font: 800 10px/1.2 var(--font-mono, ui-monospace, monospace);
+      letter-spacing: 0.06em;
+      color: var(--cyan);
+      background: rgba(61,231,255,0.1);
+      border: 1px solid rgba(61,231,255,0.35);
+      border-radius: 999px;
+      padding: 4px 8px;
+      white-space: nowrap;
+      max-width: 72px;
+      text-align: center;
+    }
+    @media (max-width:980px){
+      .brand-wrap { flex-direction: row !important; align-items: center !important; gap: 10px !important; padding: 8px 12px !important; }
+      .brand-label { writing-mode: horizontal-tb !important; transform: none !important; letter-spacing: 0.12em !important; }
+      .brand-version { max-width: none; }
     }
 
     /* Top controls */
@@ -1126,6 +1147,7 @@
     <div class="brand-wrap">
       <div class="mark" id="status-dot"><img src="logo.jpg" alt="Super AI Hub" /></div>
       <div class="brand-label">JARVIS · Hub</div>
+      <span class="brand-version" id="app-version" title="Super AI Hub 3.3.0">v3.3.0</span>
       <span class="backend-chip" id="backend-chip" title="Backend attivo">—</span>
     </div>
     <div class="offline-banner" id="offline-banner" role="status">Sei offline. I comandi verranno messi in coda e inviati al ritorno della rete.</div>
@@ -1367,6 +1389,8 @@ Formato:
     let workerOk = false;
     let workerAgent = null; // null = non ancora verificato, true/false dopo /health
     let localJarvis = null; // null = non verificato, {ok, models, agent} dopo probe
+    const APP_VERSION = "3.3.0";
+    const APP_BUILD = "v40";
     let lastBackend = "none"; // "local-openjarvis" | "worker-agent" | "worker" | "mock"
     const CMD_QUEUE_KEY = "hub:cmd_queue:v1";
     const BRIEF_CACHE_KEY = "hub:brief_cache:v1";
@@ -2451,10 +2475,11 @@ Formato:
       }
     }
 
-    async function runOrchestrator(prompt, fromVoice = false) {
+    async function runOrchestrator(prompt, fromVoice = false, _depth = 0) {
       fireRipple(window.innerWidth * 0.42, window.innerHeight * 0.38);
       const clean = (prompt || "").trim();
       if (!clean) { logVoice("Prompt vuoto."); return; }
+      if (_depth > 3) { logVoice("Catena regole troppo profonda, stop."); return; }
 
       // Estrai fatti/preferenze (best-effort)
       try {
@@ -2527,7 +2552,7 @@ Formato:
               if (chained.external_url) payload.external_url = chained.external_url;
             } else {
               // fallback: tratta come nuovo comando completo
-              return await runOrchestrator(chainPrompt, fromVoice);
+              return await runOrchestrator(chainPrompt, fromVoice, (_depth || 0) + 1);
             }
           } catch (e) {}
         }
@@ -2575,6 +2600,7 @@ Formato:
         if (conv.length > 20) conv.splice(0, conv.length - 20);
       }
       if (!payload.reply?.text) payload.reply = { text: "Richiesta ricevuta. Riprova con altre parole.", language: "it" };
+      try { payload.reply.text = personaModifier(payload.reply.text || ""); } catch (e) {}
       lastReplyText = payload.reply.text;
       sessionPush("assistant", payload.reply.text);
       if (payload.tool === "hub.briefing" || payload.tool === "hub.day_plan" || /buongiorno|buonasera|agenda|promemoria/i.test(payload.reply.text || "")) {
@@ -2635,8 +2661,6 @@ Formato:
       renderChips();
 
       try { SFX.resolve(); } catch(e) {}
-      if (payload.reply) payload.reply.text = personaModifier(payload.reply.text || "");
-      lastReplyText = payload.reply?.text || lastReplyText;
       speak(payload.reply?.text || "Richiesta ricevuta.", { fromVoice: !!fromVoice });
       logVoice("Risposta: «" + (payload.reply?.text || "") + "»");
     }
@@ -4444,8 +4468,9 @@ Formato:
     async function powerLocalBrain(raw) {
       const q = String(raw || "").trim();
       // Domande di stato globale
-      if (/\b(stato sistema|come stai|sistema|diagnostica|health)\b/i.test(q)) {
+      if (/\b(stato sistema|come stai|sistema|diagnostica|health|che versione|versione app)\b/i.test(q)) {
         const bits = [];
+        bits.push("Super AI Hub " + APP_VERSION + " (" + APP_BUILD + ").");
         bits.push(navigator.onLine ? "Rete online." : "Rete offline.");
         bits.push("Backend recente: " + (lastBackend || "nessuno"));
         bits.push(gValid() ? "Google collegato." : (gWas() ? "Google da riconnettere." : "Google non collegato."));
@@ -5472,6 +5497,10 @@ Formato:
     renderMemPanel(); renderIntPanel(); renderAppsPanel(); checkDue(); wxRefresh(); gRefresh(); if (gClientId()) loadGIS().catch(() => {});
     updateOfflineBanner();
     setBackendChip(navigator.onLine ? "ok" : "offline", navigator.onLine ? "Pronto" : "Offline");
+    try {
+      const verEl = document.getElementById("app-version");
+      if (verEl) { verEl.textContent = "v" + APP_VERSION; verEl.title = "Super AI Hub " + APP_VERSION + " · " + APP_BUILD; }
+    } catch (e) {}
     if (navigator.onLine) setTimeout(() => flushCommandQueue(), 1500);
     setTimeout(() => { try { setApp(activeApp || "hub"); } catch (e) {} }, 800);
     setTimeout(() => { ensureNotifyPermission(); maybeAutoDigest(); }, 2500);

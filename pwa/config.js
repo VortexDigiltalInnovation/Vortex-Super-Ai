@@ -5,6 +5,8 @@
    3. Mock locale → ultima risorsa offline
 */
 window.HUB_CONFIG = {
+  appVersion: "3.3.0",
+  appBuild: "v40",
   /* --- Cloudflare Worker (sempre disponibile) --- */
   workerUrl: "https://bitter-lab-755f.vortexdigitalinnovation.workers.dev",
   workerToken: "86?!MFMGBN.43",
