@@ -285,6 +285,37 @@
     }
     .plan-step.done .n { background: var(--acid); }
     .plan-step a { color: var(--cyan); font-weight: 700; }
+    .prio-board { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+    .prio-item {
+      display: grid; grid-template-columns: 42px 1fr auto; gap: 10px; align-items: center;
+      padding: 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface);
+    }
+    .prio-item .score {
+      width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+      font: 800 13px var(--font-display); background: rgba(61,231,255,.14); color: var(--cyan);
+    }
+    .prio-item.hot .score { background: rgba(217,57,26,.16); color: var(--coral); }
+    .prio-item button {
+      min-height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line);
+      background: var(--bar-bg, var(--surface)); color: var(--fog); font-weight: 700;
+    }
+    .persona-pill {
+      display: inline-flex; gap: 6px; flex-wrap: wrap; margin: 8px 0;
+    }
+    .persona-pill button {
+      border-radius: 999px; border: 1px solid var(--line); background: var(--surface);
+      color: var(--fog-dim); font: 700 11px var(--font-display); padding: 6px 12px; letter-spacing: .04em;
+    }
+    .persona-pill button.on { color: var(--cyan); border-color: var(--cyan); }
+    .rule-row { font-size: 13px; padding: 8px 0; border-bottom: 1px solid var(--line); color: var(--fog-dim); }
+    .rule-row b { color: var(--fog); }
+    .focus-timer {
+      margin: 10px 0; padding: 14px; border-radius: 16px; border: 1px solid var(--line);
+      background: var(--surface); text-align: center;
+    }
+    .focus-timer .t { font: 800 28px/1.2 var(--font-display); color: var(--cyan); letter-spacing: .04em; }
+
+
 
 
 
@@ -1278,6 +1309,8 @@
       { label: "Modalità studio", prompt: "Modalità studio", scenario: "study" },
       { label: "Viaggio · Neura + Style", prompt: "Ripasso inglese aeroporto + outfit comodo a strati", scenario: "travel" },
       { label: "Benessere · Bio", prompt: "Apri i progressi di Bio e dimmi l'aderenza di questa settimana", scenario: "bio" },
+      { label: "Priorità ora", prompt: "Priorità", scenario: "prio" },
+      { label: "Focus 25", prompt: "Focus 25", scenario: "focus" },
     ];
 
     const SYSTEM_PROMPT = `Sei JARVIS, il sistema operativo personale del Super AI Hub.
@@ -2460,17 +2493,44 @@ Formato:
       sessionPush("user", clean);
       usageTrack("cmd", "all");
 
+      // Comandi insegnati dall'utente
+      const taught = matchCustomCommand(clean);
+      let taughtPrompt = null;
+      if (taught && taught.prompt) {
+        taughtPrompt = taught.prompt;
+        logVoice("Comando custom: " + taught.triggers[0] + " → " + taught.prompt);
+      }
+
       const localReply = offlineLocal
-        || (await powerLocalBrain(clean))
-        || (await handleMemoryCommand(clean))
-        || (await handleIntegrationCommand(clean))
-        || (await multiIntentOrchestrate(clean));
+        || (await powerLocalBrain(taughtPrompt || clean))
+        || (await handleMemoryCommand(taughtPrompt || clean))
+        || (await handleIntegrationCommand(taughtPrompt || clean))
+        || (await multiIntentOrchestrate(taughtPrompt || clean));
 
       if (localReply) {
         payload = localReply;
         lastBackend = payload.source === "multi-intent" ? "multi" : "local-cmd";
         setBackendChip(payload.source === "routine" ? "local" : "local", payload.source === "multi-intent" ? "Multi" : "Locale");
         if (payload.tool === "hub.routine") usageTrack("routine", (payload.handoff && payload.handoff.context_keys && payload.handoff.context_keys[1]) || "routine");
+        // Catena: regola → esegui il prompt collegato
+        const chainPrompt = payload.actions && payload.actions[0] && payload.actions[0].tool === "rules.run"
+          ? (payload.actions[0].params && payload.actions[0].params.prompt)
+          : null;
+        if (chainPrompt) {
+          try {
+            const chained = (await handleIntegrationCommand(chainPrompt))
+              || (await handleMemoryCommand(chainPrompt))
+              || (await powerLocalBrain(chainPrompt));
+            if (chained) {
+              payload.reply.text = (payload.reply.text || "") + " → " + (chained.reply?.text || "");
+              payload.actions = (chained.actions || []).concat(payload.actions || []);
+              if (chained.external_url) payload.external_url = chained.external_url;
+            } else {
+              // fallback: tratta come nuovo comando completo
+              return await runOrchestrator(chainPrompt, fromVoice);
+            }
+          } catch (e) {}
+        }
       } else {
         try {
           // Aggiorna contesto vivo prima di chiamare il modello
@@ -2575,6 +2635,8 @@ Formato:
       renderChips();
 
       try { SFX.resolve(); } catch(e) {}
+      if (payload.reply) payload.reply.text = personaModifier(payload.reply.text || "");
+      lastReplyText = payload.reply?.text || lastReplyText;
       speak(payload.reply?.text || "Richiesta ricevuta.", { fromVoice: !!fromVoice });
       logVoice("Risposta: «" + (payload.reply?.text || "") + "»");
     }
@@ -3397,7 +3459,446 @@ Formato:
         jarvisNotify("Buonasera", text, "digest-e-" + dayKey);
       }
     }
+
     setInterval(() => { maybeAutoDigest(); }, 10 * 60000);
+
+    /* ===== v3.2 BEYOND: priorità, RAG locale, persona, backup, routine condizionali ===== */
+    const PERSONA_KEY = "hub:persona";
+    const BRAIN_BACKUP_PREFIX = "hub:brain:backup:";
+
+    function getPersona() {
+      return localStorage.getItem(PERSONA_KEY) || "bilanciato";
+    }
+    function setPersona(p) {
+      const allowed = ["bilanciato", "lavoro", "focus", "semplice"];
+      localStorage.setItem(PERSONA_KEY, allowed.includes(p) ? p : "bilanciato");
+    }
+    function personaModifier(text) {
+      const p = getPersona();
+      if (p === "semplice") {
+        return String(text || "").split(/(?<=[.!?])\s+/).slice(0, 3).join(" ");
+      }
+      if (p === "focus") {
+        return "Focus: " + String(text || "").replace(/\s+/g, " ").trim();
+      }
+      return text;
+    }
+
+    function unifiedSearch(query) {
+      const q = String(query || "").toLowerCase().trim();
+      if (!q || q.length < 2) return [];
+      const hits = [];
+      const words = q.split(/\s+/).filter(Boolean);
+
+      const scoreText = (t) => {
+        const s = String(t || "").toLowerCase();
+        let sc = 0;
+        words.forEach(w => { if (s.includes(w)) sc += 2; });
+        if (s.includes(q)) sc += 3;
+        return sc;
+      };
+
+      // Note + reminders + facts
+      const mem = memLoad();
+      mem.notes.forEach(n => {
+        const sc = scoreText(n.text);
+        if (sc) hits.push({ source: "nota", title: n.text.slice(0, 80), snippet: n.text, score: sc, action: "memory" });
+      });
+      mem.reminders.filter(r => !r.done).forEach(r => {
+        const sc = scoreText(r.text);
+        if (sc) hits.push({ source: "promemoria", title: r.text, snippet: r.due ? fmtWhen(r.due) : "", score: sc + 1, action: "memory" });
+      });
+      factsLoad().forEach(f => {
+        const sc = scoreText(f.text);
+        if (sc) hits.push({ source: "preferenza", title: f.text, snippet: "", score: sc, action: "memory" });
+      });
+
+      // Email cache
+      (gMail || []).forEach(m => {
+        const sc = scoreText(m.subject + " " + m.from + " " + (m.snippet || ""));
+        if (sc) hits.push({ source: "email", title: m.subject, snippet: (m.from || "") + " — " + (m.snippet || "").slice(0, 100), score: sc + (m.unread ? 2 : 0), action: "gmail", id: m.id });
+      });
+
+      // Calendar
+      (gEv || []).forEach(e => {
+        const sc = scoreText(e.title || "");
+        if (sc) hits.push({ source: "agenda", title: e.title, snippet: evTime(e), score: sc + 1, action: "calendar" });
+      });
+
+      // Routines
+      routinesLoad().forEach(r => {
+        const sc = scoreText((r.label || "") + " " + (r.name || ""));
+        if (sc) hits.push({ source: "routine", title: r.label || r.name, snippet: (r.steps || []).length + " passi", score: sc, action: "routine", id: r.id || r.name });
+      });
+
+      // App snapshots
+      const sn = readSnapshots();
+      Object.keys(sn || {}).forEach(app => {
+        const data = sn[app] && sn[app].data;
+        if (!data) return;
+        const blob = JSON.stringify(data);
+        const sc = scoreText(app + " " + blob);
+        if (sc) hits.push({ source: "app:" + app, title: (APP_LABELS[app] || app), snippet: blob.slice(0, 120), score: sc, action: "app", app });
+      });
+
+      return hits.sort((a, b) => b.score - a.score).slice(0, 12);
+    }
+
+    function computePriorities() {
+      const items = [];
+      const now = Date.now();
+      const hour = new Date().getHours();
+
+      // Calendar soon
+      (gEv || []).forEach(e => {
+        if (!e.start || e.start < now - 30 * 60000) return;
+        const mins = (e.start - now) / 60000;
+        let score = 40;
+        if (mins <= 30) score = 95;
+        else if (mins <= 120) score = 75;
+        else if (mins <= 360) score = 55;
+        items.push({
+          score, hot: score >= 80,
+          title: e.title || "Impegno",
+          desc: mins <= 0 ? "In corso / appena iniziato" : "Tra " + Math.round(mins) + " min · " + evTime(e),
+          prompt: "Cosa ho in calendario oggi?"
+        });
+      });
+
+      // Unread important mail
+      (gMail || []).filter(m => m.unread).forEach(m => {
+        const imp = typeof scoreMailImportance === "function" ? scoreMailImportance(m) : 2;
+        const score = 50 + imp * 8;
+        items.push({
+          score, hot: imp >= 4,
+          title: "Email: " + (m.subject || "").slice(0, 50),
+          desc: (m.from || "").replace(/<.*>/, "").trim(),
+          prompt: "Leggi l'email di " + ((m.from || "").split(/[<\s]/)[0] || "recente")
+        });
+      });
+
+      // Reminders
+      memActiveReminders().forEach(r => {
+        let score = 45;
+        if (r.due && r.due - now <= 60 * 60000) score = 90;
+        else if (r.due && r.due - now <= 6 * 3600000) score = 65;
+        items.push({
+          score, hot: score >= 80,
+          title: "Promemoria: " + r.text,
+          desc: r.due ? fmtWhen(r.due) : "senza orario",
+          prompt: "Che promemoria ho?"
+        });
+      });
+
+      // App debt
+      const sn = readSnapshots();
+      const v = sn.vortex && sn.vortex.data;
+      if (v && v.carte_da_ripassare > 0) {
+        items.push({
+          score: 50 + Math.min(30, v.carte_da_ripassare),
+          hot: v.carte_da_ripassare > 20,
+          title: "Ripasso Vortex",
+          desc: v.carte_da_ripassare + " carte in sospeso",
+          prompt: "Apri ripasso su Vortex"
+        });
+      }
+      const b = sn.bio && sn.bio.data;
+      if (b && hour >= 8 && hour <= 21 && !b.pasti_completati_oggi) {
+        items.push({ score: 42, hot: false, title: "Check-in Bio", desc: "Nessun pasto registrato oggi", prompt: "Apri check-in Bio" });
+      }
+
+      // Time-of-day nudge
+      if (hour >= 7 && hour < 10) {
+        items.push({ score: 48, hot: false, title: "Prepara la giornata", desc: "Briefing + app utili", prompt: "Prepara la giornata" });
+      }
+      if (hour >= 21) {
+        items.push({ score: 40, hot: false, title: "Chiusura serale", desc: "Digest e modalità sera", prompt: "Riassunto serale" });
+      }
+
+      // Persona bias
+      const persona = getPersona();
+      items.forEach(it => {
+        if (persona === "lavoro" && /email|impegno|timeflow|agenda/i.test(it.title + it.desc)) it.score += 8;
+        if (persona === "focus" && /vortex|studio|neura|pomodoro|ripasso/i.test(it.title + it.desc)) it.score += 10;
+        if (persona === "semplice") it.score = Math.min(it.score, 70);
+      });
+
+      // Dedupe by title
+      const seen = new Set();
+      return items.sort((a, b) => b.score - a.score).filter(it => {
+        const k = it.title.slice(0, 40);
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      }).slice(0, 8);
+    }
+
+    function prioritiesPayload() {
+      const list = computePriorities();
+      if (!list.length) {
+        return localPayload("Non vedo priorità urgenti. Puoi dirmi «prepara la giornata» oppure collegare Google per agenda ed email.", "hub.priorities");
+      }
+      const text = "Priorità ora:\n" + list.slice(0, 5).map((it, i) => (i + 1) + ". [" + Math.round(it.score) + "] " + it.title + " — " + it.desc).join("\n");
+      return {
+        trace_id: "prio_" + Date.now().toString().slice(-6),
+        primary_app: "hub",
+        reply: { text: personaModifier(text), language: "it" },
+        actions: [],
+        handoff: { target_app: "hub", route: "/", context_keys: ["priorities"] },
+        source: "priority-engine",
+        tool: "hub.priorities",
+        priorities: list
+      };
+    }
+
+    function exportBrain() {
+      const brain = {
+        v: 3,
+        exportedAt: new Date().toISOString(),
+        memory: memLoad(),
+        facts: factsLoad(),
+        routines: routinesLoad(),
+        webhooks: webhooksLoad(),
+        persona: getPersona(),
+        urls: (() => { try { return JSON.parse(localStorage.getItem("hub:urls") || "{}"); } catch (e) { return {}; } })(),
+        prefs: {
+          auto_open: localStorage.getItem("hub:auto_open") || "0",
+          barge_in: localStorage.getItem("hub:barge_in") || "1"
+        },
+        usage: usageLoad(),
+        rules: rulesLoad(),
+        customCmds: customCmdsLoad(),
+        schedules: schedLoad()
+      };
+      return brain;
+    }
+    function importBrain(obj) {
+      if (!obj || obj.v < 1) throw new Error("backup non valido");
+      if (obj.memory) memSave(obj.memory);
+      if (obj.facts) factsSave(obj.facts);
+      if (obj.routines) routinesSave(obj.routines);
+      if (obj.webhooks) webhooksSave(obj.webhooks);
+      if (obj.persona) setPersona(obj.persona);
+      if (obj.urls) localStorage.setItem("hub:urls", JSON.stringify(obj.urls));
+      if (obj.prefs) {
+        if (obj.prefs.auto_open != null) localStorage.setItem("hub:auto_open", obj.prefs.auto_open);
+        if (obj.prefs.barge_in != null) localStorage.setItem("hub:barge_in", obj.prefs.barge_in);
+      }
+      if (obj.usage) localStorage.setItem(USAGE_KEY, JSON.stringify(obj.usage));
+      if (obj.rules) rulesSave(obj.rules);
+      if (obj.customCmds) customCmdsSave(obj.customCmds);
+      if (obj.schedules) schedSave(obj.schedules);
+      afterMemChange();
+      renderIntPanel();
+      renderAppsPanel();
+    }
+
+
+    /* ===== v3.3: regole se-allora, schedule, comandi custom, focus timer, weekly review ===== */
+    const RULES_KEY = "hub:rules:v1";
+    const CUSTOM_CMD_KEY = "hub:custom_cmds:v1";
+    const SCHED_KEY = "hub:sched:v1";
+
+    function rulesLoad() {
+      try { const r = JSON.parse(localStorage.getItem(RULES_KEY)); return Array.isArray(r) ? r : []; }
+      catch (e) { return []; }
+    }
+    function rulesSave(list) {
+      try { localStorage.setItem(RULES_KEY, JSON.stringify((list || []).slice(0, 30))); } catch (e) {}
+    }
+    function customCmdsLoad() {
+      try { const c = JSON.parse(localStorage.getItem(CUSTOM_CMD_KEY)); return Array.isArray(c) ? c : []; }
+      catch (e) { return []; }
+    }
+    function customCmdsSave(list) {
+      try { localStorage.setItem(CUSTOM_CMD_KEY, JSON.stringify((list || []).slice(0, 40))); } catch (e) {}
+    }
+    function schedLoad() {
+      try { const s = JSON.parse(localStorage.getItem(SCHED_KEY)); return Array.isArray(s) ? s : []; }
+      catch (e) { return []; }
+    }
+    function schedSave(list) {
+      try { localStorage.setItem(SCHED_KEY, JSON.stringify((list || []).slice(0, 20))); } catch (e) {}
+    }
+
+    function parseRuleFromText(text) {
+      // "se email non lette allora modalità lavoro"
+      // "se sono le 9 allora prepara la giornata"
+      const m = String(text || "").match(/^se\\s+(.+?)\\s+allora\\s+(.+)$/i);
+      if (!m) return null;
+      const whenRaw = m[1].trim().toLowerCase();
+      const thenRaw = m[2].trim();
+      let when = { type: "always" };
+      if (/email|mail|non lett/.test(whenRaw)) {
+        const n = parseInt((whenRaw.match(/(\\d+)/) || [])[1] || "1", 10);
+        when = { type: "unread_gte", n: n };
+      } else if (/impegni|calendario|agenda/.test(whenRaw)) {
+        when = { type: "has_calendar" };
+      } else if (/mattina|ore\\s*9|sono le 9/.test(whenRaw)) {
+        when = { type: "hour_between", from: 7, to: 11 };
+      } else if (/pomeriggio/.test(whenRaw)) {
+        when = { type: "hour_between", from: 12, to: 18 };
+      } else if (/sera/.test(whenRaw)) {
+        when = { type: "hour_between", from: 18, to: 23 };
+      } else if (/persona\\s+(\\w+)/.test(whenRaw)) {
+        when = { type: "persona", value: (whenRaw.match(/persona\\s+(\\w+)/) || [])[1] };
+      }
+      return {
+        id: "rule" + Date.now(),
+        label: "Se " + m[1].trim() + " → " + thenRaw,
+        when,
+        thenPrompt: thenRaw,
+        enabled: true,
+        lastRun: 0
+      };
+    }
+
+    async function runMatchingRules(trigger) {
+      const rules = rulesLoad().filter(r => r.enabled);
+      const out = [];
+      const now = Date.now();
+      for (const r of rules) {
+        if (!evalCondition(r.when)) continue;
+        // cooldown 30 min per regola
+        if (r.lastRun && now - r.lastRun < 30 * 60000) continue;
+        r.lastRun = now;
+        out.push(r);
+      }
+      if (out.length) {
+        rulesSave(rulesLoad().map(x => {
+          const hit = out.find(o => o.id === x.id);
+          return hit ? Object.assign({}, x, { lastRun: now }) : x;
+        }));
+      }
+      return out;
+    }
+
+    function matchCustomCommand(q) {
+      const norm = String(q || "").toLowerCase().trim();
+      const list = customCmdsLoad();
+      for (const c of list) {
+        const keys = (c.triggers || []).map(t => String(t).toLowerCase());
+        if (keys.some(k => norm === k || norm.includes(k))) return c;
+      }
+      return null;
+    }
+
+    function teachCommand(trigger, actionPrompt) {
+      const list = customCmdsLoad().filter(c => !(c.triggers || []).includes(trigger.toLowerCase()));
+      list.push({
+        id: "cmd" + Date.now(),
+        triggers: [String(trigger).toLowerCase().trim()],
+        prompt: actionPrompt.trim(),
+        created: Date.now()
+      });
+      customCmdsSave(list);
+    }
+
+    function scheduleRoutine(routineName, timeHHMM, days) {
+      // days: array 0-6 (0=dom) or null = every day
+      const list = schedLoad().filter(s => s.routine !== routineName || s.time !== timeHHMM);
+      list.push({
+        id: "sch" + Date.now(),
+        routine: routineName,
+        time: timeHHMM,
+        days: days || null,
+        lastDay: ""
+      });
+      schedSave(list);
+    }
+
+    async function tickSchedules() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, "0");
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      const hm = hh + ":" + mm;
+      const dayKey = now.toISOString().slice(0, 10);
+      const dow = now.getDay();
+      const list = schedLoad();
+      let changed = false;
+      for (const s of list) {
+        if (s.time !== hm) continue;
+        if (s.days && Array.isArray(s.days) && !s.days.includes(dow)) continue;
+        if (s.lastDay === dayKey) continue;
+        s.lastDay = dayKey;
+        changed = true;
+        const rt = findRoutine(s.routine);
+        if (rt) {
+          jarvisNotify("Routine programmata", (rt.label || rt.name) + " · " + s.time, "sch-" + s.id);
+          try {
+            const payload = await runRoutine(rt);
+            // soft surface: toast + optional speak
+            showToast((rt.label || rt.name) + " avviata (schedule)");
+            if (voiceEnabled) speak(payload.reply?.text || (rt.label + " avviata"), { fromVoice: false });
+          } catch (e) {}
+        } else {
+          // treat as free prompt
+          try { await runOrchestrator(s.routine, false); } catch (e) {}
+        }
+      }
+      if (changed) schedSave(list);
+    }
+    setInterval(() => { tickSchedules(); }, 30000);
+
+    let focusTimer = null, focusEnds = 0, focusLabel = "Focus";
+    function startFocusTimer(minutes, label) {
+      const min = Math.min(120, Math.max(1, parseInt(minutes, 10) || 25));
+      focusLabel = label || "Focus";
+      focusEnds = Date.now() + min * 60000;
+      if (focusTimer) clearInterval(focusTimer);
+      focusTimer = setInterval(() => {
+        if (Date.now() >= focusEnds) {
+          clearInterval(focusTimer); focusTimer = null; focusEnds = 0;
+          jarvisNotify("Focus terminato", focusLabel + " completato", "focus-done");
+          showToast("Focus terminato: " + focusLabel);
+          try { speak("Tempo scaduto. " + focusLabel + " completato."); } catch (e) {}
+          try { setApp(activeApp || "hub"); } catch (e) {}
+        } else {
+          // refresh UI occasionally
+        }
+      }, 1000);
+      return min;
+    }
+    function focusRemaining() {
+      if (!focusEnds) return null;
+      const s = Math.max(0, Math.round((focusEnds - Date.now()) / 1000));
+      return { total: s, m: Math.floor(s / 60), sec: s % 60, label: focusLabel };
+    }
+
+    function weeklyReviewText() {
+      const u = usageLoad();
+      const mem = memLoad();
+      const facts = factsLoad();
+      const topApps = Object.entries(u.apps || {}).sort((a, b) => b[1] - a[1]).slice(0, 5);
+      const topRt = Object.entries(u.routines || {}).sort((a, b) => b[1] - a[1]).slice(0, 3);
+      const bits = [];
+      bits.push("Riepilogo settimanale Jarvis.");
+      bits.push("Comandi totali registrati: " + (u.cmds || 0) + ".");
+      if (topApps.length) bits.push("App più usate: " + topApps.map(([k, v]) => (APP_LABELS[k] || k) + " (" + v + ")").join(", ") + ".");
+      if (topRt.length) bits.push("Routine più usate: " + topRt.map(([k, v]) => k + " (" + v + ")").join(", ") + ".");
+      bits.push("Memoria: " + mem.notes.length + " note, " + mem.reminders.filter(r => !r.done).length + " promemoria, " + facts.length + " preferenze.");
+      bits.push("Routine salvate: " + routinesLoad().length + ", regole: " + rulesLoad().length + ", comandi custom: " + customCmdsLoad().length + ".");
+      if (gValid()) bits.push("Google collegato.");
+      return bits.join(" ");
+    }
+
+    function evalCondition(cond) {
+      if (!cond || !cond.type) return true;
+      if (cond.type === "always") return true;
+      if (cond.type === "unread_gte") return (gMail || []).filter(m => m.unread).length >= (cond.n || 1);
+      if (cond.type === "hour_between") {
+        const h = new Date().getHours();
+        return h >= (cond.from || 0) && h < (cond.to || 24);
+      }
+      if (cond.type === "has_calendar") return (gEv || []).length > 0;
+      if (cond.type === "persona") return getPersona() === cond.value;
+      return true;
+    }
+
+    // Patch runRoutine to support conditional steps - replace function body start by wrapping
+    const _runRoutineOriginal = null; // placeholder - we redefine runRoutine below
+
+
 
 
     // ===== Collegamenti: meteo (Open-Meteo), Google Calendar, invio note a Keep =====
@@ -3845,12 +4346,10 @@ Formato:
     }
 
     function renderCommandCenter() {
-      if (!stageCard || document.body.dataset.tab && document.body.dataset.tab !== "hub") {
-        // still build HTML for hub renders
-      }
       const metrics = [];
       metrics.push(`<span>Backend <em>${lastBackend || "—"}</em></span>`);
       metrics.push(`<span>Rete <em>${navigator.onLine ? "online" : "offline"}</em></span>`);
+      metrics.push(`<span>Persona <em>${getPersona()}</em></span>`);
       if (gValid()) metrics.push(`<span>Google <em>OK</em></span>`);
       else if (gWas()) metrics.push(`<span>Google <em>scaduto</em></span>`);
       if (localJarvis && localJarvis.ok) metrics.push(`<span>OpenJarvis <em>locale</em></span>`);
@@ -3860,6 +4359,22 @@ Formato:
       if (evN) metrics.push(`<span>Agenda <em>${evN}</em></span>`);
       const u = usageLoad();
       if (u.cmds) metrics.push(`<span>Comandi <em>${u.cmds}</em></span>`);
+      const fr = focusRemaining();
+      if (fr) metrics.push(`<span>Focus <em>${fr.m}:${String(fr.sec).padStart(2,"0")}</em></span>`);
+
+      const prio = computePriorities().slice(0, 4);
+      const prioHtml = prio.length ? `<div class="prio-board">${prio.map(it =>
+        `<div class="prio-item ${it.hot ? "hot" : ""}"><div class="score">${Math.round(it.score)}</div>` +
+        `<div><strong>${memEsc(it.title)}</strong><small style="display:block;color:var(--fog-dim)">${memEsc(it.desc)}</small></div>` +
+        `<button type="button" data-cmd-prompt="${memEsc(it.prompt)}">Vai</button></div>`
+      ).join("")}</div>` : "";
+
+      const persona = getPersona();
+      const personaHtml = `<div class="persona-pill">
+        ${["bilanciato","lavoro","focus","semplice"].map(p =>
+          `<button type="button" data-persona="${p}" class="${p === persona ? "on" : ""}">${p}</button>`
+        ).join("")}
+      </div>`;
 
       const sug = proactiveSuggestions();
       const sugHtml = sug.map(s => `<button type="button" data-cmd-prompt="${memEsc(s.prompt)}"><strong>${memEsc(s.title)}</strong><small>${memEsc(s.desc || "")}</small></button>`).join("");
@@ -3867,15 +4382,25 @@ Formato:
       return `<div class="cmd-center" id="cmd-center">
         <h3>Centro di comando</h3>
         <div class="cmd-metrics">${metrics.join("")}</div>
+        ${personaHtml}
+        ${prioHtml}
         <div class="cmd-suggest">${sugHtml}</div>
       </div>`;
     }
 
     function bindCommandCenter(root) {
-      (root || document).querySelectorAll("[data-cmd-prompt]").forEach(btn => {
+      const el = root || document;
+      el.querySelectorAll("[data-cmd-prompt]").forEach(btn => {
         btn.addEventListener("click", () => {
           const p = btn.getAttribute("data-cmd-prompt");
           if (p) runOrchestrator(p, false);
+        });
+      });
+      el.querySelectorAll("[data-persona]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          setPersona(btn.getAttribute("data-persona"));
+          showToast("Persona: " + getPersona());
+          try { setApp(activeApp || "hub"); } catch (e) {}
         });
       });
     }
@@ -3965,6 +4490,144 @@ Formato:
         localStorage.setItem("hub:barge_in", on ? "1" : "0");
         return localPayload(on ? "Barge-in attivo: puoi interrompermi mentre parlo." : "Barge-in disattivato.", "hub.pref");
       }
+      // Priorità
+      if (/\b(priorit[aà]|cosa (?:devo|dovrei) fare ora|che faccio adesso|cosa urge|cosa è urgente)\b/i.test(q)) {
+        try { await Promise.all([wxRefresh(false), gRefresh(false)]); } catch (e) {}
+        return prioritiesPayload();
+      }
+      // Ricerca unificata
+      if ((m = q.match(/^(?:cerca|trova|ricerca)\s+(?:in\s+)?(?:tutto|hub|memoria|dai)\s+(.+)$/i)) ||
+          (m = q.match(/^(?:cerca nel cervello|cerca localmente)\s+(.+)$/i))) {
+        const hits = unifiedSearch(m[1]);
+        if (!hits.length) return localPayload("Nessun risultato locale per «" + m[1] + "».", "hub.search");
+        const text = "Risultati locali per «" + m[1].trim() + "»: " + hits.slice(0, 6).map(h =>
+          "[" + h.source + "] " + h.title + (h.snippet ? " — " + h.snippet : "")
+        ).join(" · ");
+        return localPayload(text, "hub.search", { count: hits.length });
+      }
+      // Persona
+      if ((m = q.match(/^(?:modalit[aà] persona|persona|tono)\s+(bilanciato|lavoro|focus|semplice)$/i))) {
+        setPersona(m[1].toLowerCase());
+        return localPayload("Persona impostata su «" + m[1].toLowerCase() + "».", "hub.persona");
+      }
+      if (/\bche persona|quale persona|persona attiva\b/i.test(q)) {
+        return localPayload("Persona attiva: «" + getPersona() + "». Puoi dire persona lavoro, focus, semplice o bilanciato.", "hub.persona");
+      }
+      // Backup cervello
+      if (/\b(esporta|backup) (?:il )?cervello\b/i.test(q) || /\besporta tutto\b/i.test(q)) {
+        const brain = exportBrain();
+        const blob = new Blob([JSON.stringify(brain, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "jarvis-brain-" + new Date().toISOString().slice(0, 10) + ".json";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        return localPayload("Ho esportato il backup del cervello (memoria, routine, preferenze, webhook).", "hub.export");
+      }
+      if (/\b(importa|ripristina) (?:il )?cervello\b/i.test(q)) {
+        return localPayload("Per importare: in Setup tocca «Importa cervello» e scegli il file JSON esportato in precedenza.", "hub.import");
+      }
+      // Clipboard → memoria
+      if (/\b(ricorda appunti|ricorda clipboard|salva appunti|memorizza appunti)\b/i.test(q)) {
+        try {
+          const clip = await navigator.clipboard.readText();
+          if (!clip || !clip.trim()) return localPayload("Clipboard vuota.");
+          const mem = memLoad();
+          mem.notes.push({ id: "n" + Date.now(), text: clip.trim().slice(0, 500), t: Date.now() });
+          memSave(mem); addFact(clip.trim().slice(0, 200), "clipboard"); afterMemChange();
+          return localPayload("Ho salvato gli appunti in memoria.", "memory.clipboard");
+        } catch (e) {
+          return localPayload("Non posso leggere gli appunti: concedi il permesso clipboard oppure incolla il testo.");
+        }
+      }
+      // Conflitti agenda
+      if (/\b(conflitti?|sovrapposizioni?)\b.*\b(agenda|calendario)\b/i.test(q) || /\bcalendario\b.*\b(conflitti?|sovrapposizioni?)\b/i.test(q)) {
+        if (!gValid()) return localPayload("Serve Google Calendar collegato.");
+        try {
+          const from = Date.now() - 3600000, to = Date.now() + 48 * 3600000;
+          const ev = await gEvents(from, to);
+          const conflicts = [];
+          for (let i = 0; i < ev.length; i++) {
+            for (let j = i + 1; j < ev.length; j++) {
+              const a = ev[i], b = ev[j];
+              if (a.start < (b.end || b.start + 3600000) && b.start < (a.end || a.start + 3600000)) {
+                conflicts.push(a.title + " ↔ " + b.title);
+              }
+            }
+          }
+          if (!conflicts.length) return localPayload("Nessuna sovrapposizione nelle prossime 48 ore.", "calendar.conflicts");
+          return localPayload("Possibili conflitti: " + conflicts.slice(0, 6).join("; ") + ".", "calendar.conflicts", { count: conflicts.length });
+        } catch (e) { return localPayload("Errore calendario: " + e.message); }
+      }
+      // Regole se-allora
+      if (/^se\s+.+"\s+allora\s+/i.test(q) || /^se\s+.+\s+allora\s+/i.test(q)) {
+        const rule = parseRuleFromText(q);
+        if (!rule) return localPayload("Formato: «se email non lette allora modalità lavoro».");
+        const list = rulesLoad();
+        list.push(rule);
+        rulesSave(list);
+        return localPayload("Regola salvata: " + rule.label + ". La valuterò in automatico (cooldown 30 min).", "rules.save");
+      }
+      if (/\b(quali regole|elenco regole|mostra regole)\b/i.test(q)) {
+        const list = rulesLoad();
+        if (!list.length) return localPayload("Nessuna regola. Esempio: «se email non lette allora modalità lavoro».");
+        return localPayload("Regole: " + list.map(r => (r.enabled ? "✓ " : "✗ ") + r.label).join(" · "), "rules.list");
+      }
+      if (/\b(cancella|elimina) regole\b/i.test(q)) {
+        rulesSave([]);
+        return localPayload("Tutte le regole eliminate.", "rules.clear");
+      }
+      if (/\b(valuta|esegui) regole\b/i.test(q)) {
+        const matched = await runMatchingRules("manual");
+        if (!matched.length) return localPayload("Nessuna regola attiva corrisponde al contesto attuale.", "rules.run");
+        // esegui la prima
+        const r = matched[0];
+        return localPayload("Regola attiva: " + r.label + ". Eseguo: " + r.thenPrompt, "rules.run", { prompt: r.thenPrompt });
+      }
+      // Insegna comando: "quando dico briefing lampo esegui prepara la giornata"
+      if ((m = q.match(/^quando dico\s+[«"]?(.+?)[»"]?\s+esegui\s+(.+)$/i)) ||
+          (m = q.match(/^insegna(?:mi)?\s+[«"]?(.+?)[»"]?\s*=\s*(.+)$/i))) {
+        teachCommand(m[1].trim(), m[2].trim());
+        return localPayload("Imparato: quando dici «" + m[1].trim() + "» eseguo «" + m[2].trim() + "».", "custom.teach");
+      }
+      if (/\b(comandi custom|comandi insegnati|cosa hai imparato)\b/i.test(q)) {
+        const list = customCmdsLoad();
+        if (!list.length) return localPayload("Nessun comando insegnato. Esempio: «quando dico via esegui modalità lavoro».");
+        return localPayload("Comandi custom: " + list.map(c => "«" + (c.triggers || [])[0] + "» → " + c.prompt).join(" · "), "custom.list");
+      }
+      // Schedule: "programma routine studio alle 09:30"
+      if ((m = q.match(/^programma\s+(?:routine\s+)?(.+?)\s+alle\s+(\d{1,2})[:.](\d{2})$/i))) {
+        const name = m[1].trim();
+        const hh = String(Math.min(23, parseInt(m[2], 10))).padStart(2, "0");
+        const mm = String(Math.min(59, parseInt(m[3], 10))).padStart(2, "0");
+        scheduleRoutine(name, hh + ":" + mm, null);
+        return localPayload("Programmata «" + name + "» ogni giorno alle " + hh + ":" + mm + ". Lascia l'hub aperto o in background.", "sched.save");
+      }
+      if (/\b(schedule|programmazioni|routine programmate)\b/i.test(q)) {
+        const list = schedLoad();
+        if (!list.length) return localPayload("Nessuna programmazione. Esempio: «programma routine studio alle 09:30».");
+        return localPayload("Programmate: " + list.map(s => s.routine + " @ " + s.time).join(" · "), "sched.list");
+      }
+      // Focus timer
+      if ((m = q.match(/^(?:avvia |start )?(?:focus|pomodoro)\s*(\d{1,3})?\s*(?:minuti|min)?$/i)) ||
+          (m = q.match(/^timer\s+(\d{1,3})\s*(?:minuti|min)?$/i))) {
+        const min = startFocusTimer(m[1] || 25, "Focus");
+        return localPayload("Focus di " + min + " minuti avviato. Ti avviso alla fine.", "hub.focus", { min });
+      }
+      if (/\b(stop focus|ferma timer|annulla focus)\b/i.test(q)) {
+        if (focusTimer) clearInterval(focusTimer);
+        focusTimer = null; focusEnds = 0;
+        return localPayload("Timer focus annullato.", "hub.focus_stop");
+      }
+      if (/\b(quanto manca|timer focus|stato focus)\b/i.test(q)) {
+        const r = focusRemaining();
+        if (!r) return localPayload("Nessun focus attivo. Prova «focus 25».");
+        return localPayload("Focus «" + r.label + "»: " + r.m + " min " + r.sec + " s.", "hub.focus_status");
+      }
+      // Weekly review
+      if (/\b(riepilogo settimanale|review settimanale|weekly review)\b/i.test(q)) {
+        return localPayload(weeklyReviewText(), "hub.weekly");
+      }
       return null;
     }
 
@@ -4006,8 +4669,9 @@ Formato:
         label: "Modalità lavoro",
         steps: [
           { type: "briefing" },
-          { type: "app", app: "timeflow", tool: "open_hours", params: {} },
-          { type: "app", app: "bio", tool: "log_checkin", params: { focus: "work" } }
+          { type: "app", app: "timeflow", tool: "open_hours", params: {}, when: { type: "hour_between", from: 7, to: 20 } },
+          { type: "app", app: "bio", tool: "log_checkin", params: { focus: "work" } },
+          { type: "hub_say", text: "Controlla le email non lette se ce ne sono.", when: { type: "unread_gte", n: 1 } }
         ]
       },
       {
@@ -4077,6 +4741,10 @@ Formato:
       let say = "";
       for (const step of routine.steps) {
         if (!step || !step.type) continue;
+        if (step.when && !evalCondition(step.when)) {
+          bits.push("(salto passo: condizione non soddisfatta)");
+          continue;
+        }
         if (step.type === "briefing") {
           bits.push(briefingText());
         } else if (step.type === "hub_say" && step.text) {
@@ -4433,6 +5101,20 @@ Formato:
             <button type="button" data-int="rt-reset">Ripristina predefinite</button>
           </div>
         </div>
+        <div class="int-block"><b>Cervello Jarvis</b>
+          <p>Backup completo: memoria, fatti, routine, regole, comandi, schedule, webhook, persona.</p>
+          <div class="int-actions">
+            <button type="button" data-int="brain-export">Esporta cervello</button>
+            <button type="button" data-int="brain-import">Importa cervello</button>
+            <input id="brain-file" type="file" accept="application/json,.json" style="display:none">
+          </div>
+        </div>
+        <div class="int-block"><b>Regole & automazioni</b>
+          <p>«se email non lette allora modalità lavoro» · «quando dico via esegui modalità lavoro» · «programma routine studio alle 09:30» · «focus 25»</p>
+          <div class="rule-row"><b>Regole:</b> ${rulesLoad().length ? rulesLoad().map(r => memEsc(r.label)).join(" · ") : "nessuna"}</div>
+          <div class="rule-row"><b>Custom:</b> ${customCmdsLoad().length ? customCmdsLoad().map(c => "«" + memEsc((c.triggers||[])[0]) + "»").join(" · ") : "nessuno"}</div>
+          <div class="rule-row"><b>Schedule:</b> ${schedLoad().length ? schedLoad().map(s => memEsc(s.routine) + "@" + s.time).join(" · ") : "nessuno"}</div>
+        </div>
         <div class="int-block"><b>App + esterno</b><p>Jarvis orchestra Bio, Vortex, Neura, Stylista, TimeFlow, Vortex Hub e Zaino. Prova «Prepara la giornata». Esterno: «cerca su maps …», «whatsapp …», «notizie su …» (via Worker agent).</p></div>`;
     }
     document.addEventListener("click", async (e) => {
@@ -4508,10 +5190,42 @@ Formato:
         localStorage.removeItem(ROUTINES_KEY);
         showToast("Routine predefinite ripristinate");
         renderIntPanel();
+      } else if (a === "brain-export") {
+        const brain = exportBrain();
+        const blob = new Blob([JSON.stringify(brain, null, 2)], { type: "application/json" });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = "jarvis-brain-" + new Date().toISOString().slice(0, 10) + ".json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+        showToast("Cervello esportato");
+      } else if (a === "brain-import") {
+        const fi = document.getElementById("brain-file");
+        if (fi) fi.click();
+      }
+    });
+    document.addEventListener("change", async (e) => {
+      if (e.target && e.target.id === "brain-file" && e.target.files && e.target.files[0]) {
+        try {
+          const text = await e.target.files[0].text();
+          importBrain(JSON.parse(text));
+          showToast("Cervello importato");
+          setApp("hub");
+        } catch (err) {
+          showToast("Import fallito: " + err.message);
+        }
+        e.target.value = "";
       }
     });
     setInterval(() => { wxRefresh(); gRefresh(); }, 10 * 60000);
-    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { wxRefresh(); gRefresh(); renderIntPanel(); updateOfflineBanner(); } });
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { wxRefresh(); gRefresh(); renderIntPanel(); updateOfflineBanner();
+      setTimeout(async () => {
+        try {
+          const matched = await runMatchingRules("visibility");
+          if (matched[0]) jarvisNotify("Regola Jarvis", matched[0].label, "rule-" + matched[0].id);
+        } catch (e) {}
+      }, 2000);
+    } });
     window.addEventListener("online", () => { updateOfflineBanner(); setBackendChip("ok", "Online"); showToast("Di nuovo online."); flushCommandQueue(); });
     window.addEventListener("offline", () => { updateOfflineBanner(); setBackendChip("offline", "Offline"); showToast("Sei offline."); });
 

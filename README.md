@@ -1,25 +1,36 @@
-# Super AI Hub — v3.1 (voce + notifiche + piani)
+# Super AI Hub — v3.3 Automations
 
-## Novità v3.1
+## Novità
 
-### Voce
-- **Barge-in**: puoi interrompere Jarvis mentre parla (disattiva con «disattiva barge-in»)
-- Risposte vocali **più corte** e più rapide
-- Follow-up conversazionale allungato
+### Regole se → allora
+```
+se email non lette allora modalità lavoro
+se mattina allora prepara la giornata
+```
+Cooldown 30 min. «quali regole» · «valuta regole» · «cancella regole»  
+Notifica quando una regola scatta rientrando nell’app.
 
-### Notifiche proattive
-- Promemoria in scadenza + **preavviso 15 min**
-- Impegni Calendar nei **20 minuti**
-- **Digest mattutino / serale** automatico (notifica una volta al giorno)
-- «Attiva le notifiche»
+### Comandi insegnati
+```
+quando dico via esegui modalità lavoro
+insegna briefing lampo = prepara la giornata
+```
+«comandi custom»
 
-### Piani a step
-- Azioni mostrate come **piano numerato** (1, 2, 3…) con link Apri
-- Preferenza **auto-apertura** prima app: «attiva auto-apertura»
+### Schedule
+```
+programma routine studio alle 09:30
+```
+Richiede hub in background/aperto. «routine programmate»
 
-### Preferenze vocali
-- «Attiva/disattiva barge-in»
-- «Attiva/disattiva auto-apertura»
-- «Riassunto serale» / «Riassunto mattutino»
+### Focus timer
+`focus 25` · `stop focus` · `quanto manca`  
+Notifica a fine timer.
 
-Service Worker **v37**. Worker agent resta v1.2.
+### Riepilogo settimanale
+`riepilogo settimanale` — uso app, routine, memoria, regole.
+
+### Backup
+Esporta/importa anche regole, comandi custom e schedule.
+
+Service Worker **v39**.
