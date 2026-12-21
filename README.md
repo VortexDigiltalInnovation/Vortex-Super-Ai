@@ -1,18 +1,34 @@
-# Super AI Hub — v3.3.1
+# Super AI Hub — v3.3.3 (Sentry)
 
-## Versione in UI
-Accanto al logo interno: badge **v3.3.0** (build SW **v40**).  
-Comando: «che versione» / «stato sistema».
+## Monitoraggio errori (Sentry)
 
-## Correzioni 3.3.1
-- Persona applicata **prima** del render UI e del speak
-- Catena regole con limite profondità (no loop infiniti)
-- Logo `object-fit: cover` nel mark
-- Layout mobile: logo + label + versione in riga
-- Test sintassi JS (PWA, hub-bridge, worker) OK
-- Test unitari regole/condense OK
+### Attivazione
+1. Crea un progetto **Browser JavaScript** su [sentry.io](https://sentry.io)
+2. In `pwa/config.js` imposta:
+```js
+sentry: {
+  enabled: true,
+  dsn: "https://xxx@o0.ingest.sentry.io/0",
+  environment: "production",
+  tracesSampleRate: 0.1
+}
+```
+3. Pubblica la PWA
 
-## Stack
-Priorità · ricerca unificata · persona · routine condizionali · regole se/allora · schedule · comandi custom · focus · Gmail/Calendar · OpenJarvis hybrid · offline
+Senza `dsn` (stringa vuota) **non** viene caricato alcuno script Sentry.
 
-Service Worker **v40**.
+### Cosa intercetta
+- Errori `window.error` e `unhandledrejection`
+- Fallimenti backend (worker / agent) con tag `area: backend`
+- Fallimenti registrazione Service Worker
+- API helper: `jarvisReportError(err, context)`, `jarvisReportMessage(msg)`
+
+### Privacy
+- `sendDefaultPii: false` di default
+- `beforeSend` rimuove header Authorization
+- Release: `super-ai-hub@3.3.3`
+
+### Setup UI
+Pannello **Monitoraggio (Sentry)** con stato attivo/disattivato.
+
+Service Worker **v42**.

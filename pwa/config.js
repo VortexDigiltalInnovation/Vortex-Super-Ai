@@ -5,8 +5,23 @@
    3. Mock locale → ultima risorsa offline
 */
 window.HUB_CONFIG = {
-  appVersion: "3.3.0",
-  appBuild: "v40",
+  appVersion: "3.3.3",
+  appBuild: "v42",
+
+  /* --- Sentry (monitoraggio errori) ---
+     1. Crea un progetto "Browser" su https://sentry.io
+     2. Incolla il DSN qui sotto
+     3. Lascia dsn vuoto per disattivare (nessuno script caricato) */
+  sentry: {
+    enabled: true,
+    dsn: "", // es. "https://xxxx@o0.ingest.sentry.io/0"
+    environment: "production", // "production" | "staging" | "development"
+    tracesSampleRate: 0.1,    // performance tracing (0–1); 0 = solo errori
+    replaysSessionSampleRate: 0,
+    replaysOnErrorSampleRate: 0,
+    sendDefaultPii: false
+  },
+
   /* --- Cloudflare Worker (sempre disponibile) --- */
   workerUrl: "https://bitter-lab-755f.vortexdigitalinnovation.workers.dev",
   workerToken: "86?!MFMGBN.43",
@@ -19,11 +34,10 @@ window.HUB_CONFIG = {
     healthPath: "/health",
     modelsPath: "/v1/models",
     chatPath: "/v1/chat/completions",
-    /* Memoria OpenJarvis (API ufficiale del server) */
     memoryStorePath: "/v1/memory/store",
     memorySearchPath: "/v1/memory/search",
     memoryStatsPath: "/v1/memory/stats",
-    memorySync: true,                       // push automatico note/promemoria + ricerca in contesto
+    memorySync: true,
     preferredAgent: "orchestrator",
     timeoutMs: 12000,
     preferLocalFor: [

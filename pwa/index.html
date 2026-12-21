@@ -912,18 +912,25 @@
 
     .update-banner {
       display: none;
-      align-items: center; justify-content: space-between; gap: 10px;
-      margin: 0 0 10px; padding: 10px 12px;
-      border-radius: 12px;
-      background: rgba(214,255,74,0.12);
-      border: 1px solid rgba(214,255,74,0.35);
-      color: var(--acid, #d6ff4a);
+      align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      margin: 0 0 10px; padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(61,231,255,0.1);
+      border: 1px solid rgba(61,231,255,0.4);
+      color: var(--fog, #fff);
       font-size: 13px;
+      z-index: 90;
     }
     .update-banner.show { display: flex; }
+    .update-banner strong { color: var(--cyan, #3de7ff); }
+    .update-banner .ub-actions { display: flex; gap: 8px; flex-wrap: wrap; }
     .update-banner button {
-      border: none; border-radius: 999px; padding: 8px 12px;
-      background: var(--acid, #d6ff4a); color: #111; font-weight: 700; cursor: pointer;
+      border: none; border-radius: 999px; padding: 8px 14px;
+      background: var(--cyan, #3de7ff); color: #041016; font-weight: 700; cursor: pointer;
+      min-height: 40px;
+    }
+    .update-banner button.ghost {
+      background: transparent; color: var(--fog); border: 1px solid var(--line, rgba(255,255,255,.2));
     }
 
     @media (max-width: 980px) {
@@ -1147,7 +1154,7 @@
     <div class="brand-wrap">
       <div class="mark" id="status-dot"><img src="logo.jpg" alt="Super AI Hub" /></div>
       <div class="brand-label">JARVIS · Hub</div>
-      <span class="brand-version" id="app-version" title="Super AI Hub 3.3.0">v3.3.0</span>
+      <span class="brand-version" id="app-version" title="Super AI Hub 3.3.3">v3.3.3</span>
       <span class="backend-chip" id="backend-chip" title="Backend attivo">—</span>
     </div>
     <div class="offline-banner" id="offline-banner" role="status">Sei offline. I comandi verranno messi in coda e inviati al ritorno della rete.</div>
@@ -1171,9 +1178,12 @@
     </aside>
 
     <main class="stage">
-      <div class="update-banner" id="update-banner">
-        <span>Nuova versione disponibile</span>
-        <button type="button" id="btn-update-now">Aggiorna</button>
+      <div class="update-banner" id="update-banner" role="status" aria-live="polite">
+        <span id="update-banner-text"><strong>Aggiornamento</strong> · nuova versione pronta</span>
+        <div class="ub-actions">
+          <button type="button" id="btn-update-now">Aggiorna ora</button>
+          <button type="button" class="ghost" id="btn-update-later">Più tardi</button>
+        </div>
       </div>
       <div class="worker-bar panel">
         <label>Worker</label>
@@ -1258,6 +1268,80 @@
   </div>
 
   <script src="config.js"></script>
+  <script>
+    /* Sentry bootstrap (solo se DSN configurato in config.js) */
+    (function () {
+      const cfg = (window.HUB_CONFIG && window.HUB_CONFIG.sentry) || {};
+      const dsn = (cfg.dsn || "").trim();
+      window.__jarvisSentryReady = false;
+      window.jarvisReportError = function (err, context) {
+        try {
+          if (window.Sentry && window.__jarvisSentryReady) {
+            if (context) {
+              Sentry.withScope(function (scope) {
+                Object.keys(context).forEach(function (k) {
+                  scope.setExtra(k, context[k]);
+                });
+                if (context.tags) {
+                  Object.keys(context.tags).forEach(function (k) {
+                    scope.setTag(k, context.tags[k]);
+                  });
+                }
+                Sentry.captureException(err instanceof Error ? err : new Error(String(err)));
+              });
+            } else {
+              Sentry.captureException(err instanceof Error ? err : new Error(String(err)));
+            }
+          }
+        } catch (e) {}
+      };
+      window.jarvisReportMessage = function (msg, level) {
+        try {
+          if (window.Sentry && window.__jarvisSentryReady) {
+            Sentry.captureMessage(String(msg), level || "info");
+          }
+        } catch (e) {}
+      };
+      if (!cfg.enabled || !dsn) return;
+      var s = document.createElement("script");
+      s.src = "https://browser.sentry-cdn.com/8.42.0/bundle.tracing.min.js";
+      s.crossOrigin = "anonymous";
+      s.onload = function () {
+        try {
+          if (!window.Sentry) return;
+          Sentry.init({
+            dsn: dsn,
+            environment: cfg.environment || "production",
+            release: "super-ai-hub@" + ((window.HUB_CONFIG && window.HUB_CONFIG.appVersion) || "unknown"),
+            dist: (window.HUB_CONFIG && window.HUB_CONFIG.appBuild) || undefined,
+            tracesSampleRate: typeof cfg.tracesSampleRate === "number" ? cfg.tracesSampleRate : 0.1,
+            sendDefaultPii: !!cfg.sendDefaultPii,
+            ignoreErrors: [
+              "ResizeObserver loop",
+              "Non-Error promise rejection",
+              /Loading chunk/i,
+              /AbortError/i
+            ],
+            beforeSend: function (event) {
+              // Non inviare token o prompt lunghi
+              try {
+                if (event.request && event.request.headers) {
+                  delete event.request.headers.Authorization;
+                  delete event.request.headers.authorization;
+                }
+              } catch (e) {}
+              return event;
+            }
+          });
+          Sentry.setTag("app", "super-ai-hub");
+          Sentry.setTag("build", (window.HUB_CONFIG && window.HUB_CONFIG.appBuild) || "");
+          window.__jarvisSentryReady = true;
+        } catch (e) {}
+      };
+      s.onerror = function () { /* silenzioso se CDN bloccata */ };
+      document.head.appendChild(s);
+    })();
+  </script>
   <script>
     const APP_META = {
       hub: { title: "Orchestratore Centrale", scope: "/hub/", desc: "Smista richieste multi-app, valida il JSON schema e coordina l'handoff." },
@@ -1389,9 +1473,22 @@ Formato:
     let workerOk = false;
     let workerAgent = null; // null = non ancora verificato, true/false dopo /health
     let localJarvis = null; // null = non verificato, {ok, models, agent} dopo probe
-    const APP_VERSION = "3.3.0";
-    const APP_BUILD = "v40";
+    const APP_VERSION = "3.3.3";
+    const APP_BUILD = "v42";
     let lastBackend = "none"; // "local-openjarvis" | "worker-agent" | "worker" | "mock"
+    // Bridge Sentry: contesto runtime
+    try {
+      if (window.Sentry && window.__jarvisSentryReady) {
+        Sentry.setTag("hub_version", APP_VERSION);
+        Sentry.setTag("hub_build", APP_BUILD);
+      }
+    } catch (e) {}
+    window.addEventListener("error", function (ev) {
+      try { jarvisReportError(ev.error || ev.message || "window.error", { tags: { area: "window" }, filename: ev.filename, lineno: ev.lineno }); } catch (e) {}
+    });
+    window.addEventListener("unhandledrejection", function (ev) {
+      try { jarvisReportError(ev.reason || "unhandledrejection", { tags: { area: "promise" } }); } catch (e) {}
+    });
     const CMD_QUEUE_KEY = "hub:cmd_queue:v1";
     const BRIEF_CACHE_KEY = "hub:brief_cache:v1";
     const FACTS_KEY = "hub:memory:facts:v1";
@@ -2580,6 +2677,7 @@ Formato:
           logVoice("Backend fallito (" + e.message + "), uso mock locale.");
           workerStatus.textContent = "Fallback mock: " + e.message;
           workerStatus.className = "worker-status err";
+          try { jarvisReportError(e, { tags: { area: "backend" }, promptLen: (clean || "").length, backend: lastBackend }); } catch (err) {}
           payload = buildMockPayload(clean);
           lastBackend = "mock";
           setBackendChip("warn", "Mock");
@@ -4468,9 +4566,20 @@ Formato:
     async function powerLocalBrain(raw) {
       const q = String(raw || "").trim();
       // Domande di stato globale
+      if (/\b(cerca aggiornamenti|controlla aggiornamenti|aggiorna app)\b/i.test(q)) {
+        const res = await checkForUpdates({ silent: false });
+        if (res && res.waiting) return localPayload("C'è un aggiornamento pronto. Tocca Aggiorna ora sul banner oppure ripeti «aggiorna app» dopo aver confermato.", "hub.update");
+        return localPayload("Controllo completato. App v" + APP_VERSION + " (" + APP_BUILD + ").", "hub.update");
+      }
+      if (/\b(pulisci cache|svuota cache|clear cache)\b/i.test(q)) {
+        if (!(await askConfirm("Pulisco la cache e ricarico? Memoria e routine restano."))) return localPayload("Ok, non tocco la cache.");
+        clearAllCaches(true);
+        return localPayload("Pulizia cache avviata.", "hub.cache");
+      }
       if (/\b(stato sistema|come stai|sistema|diagnostica|health|che versione|versione app)\b/i.test(q)) {
         const bits = [];
         bits.push("Super AI Hub " + APP_VERSION + " (" + APP_BUILD + ").");
+        bits.push(window.__jarvisSentryReady ? "Sentry attivo." : "Sentry off (nessun DSN).");
         bits.push(navigator.onLine ? "Rete online." : "Rete offline.");
         bits.push("Backend recente: " + (lastBackend || "nessuno"));
         bits.push(gValid() ? "Google collegato." : (gWas() ? "Google da riconnettere." : "Google non collegato."));
@@ -5134,6 +5243,18 @@ Formato:
             <input id="brain-file" type="file" accept="application/json,.json" style="display:none">
           </div>
         </div>
+        <div class="int-block"><b>Monitoraggio (Sentry)</b>
+          <p id="sentry-status-line">Stato: —</p>
+          <p style="margin:0;font-size:12px;color:var(--fog-dim)">Configura il DSN in <code>config.js</code> → <code>sentry.dsn</code>. Senza DSN non viene caricato alcuno script esterno.</p>
+        </div>
+        <div class="int-block"><b>Aggiornamenti & cache</b>
+          <p>Controllo automatico all'avvio, al focus e ogni 15 minuti. Puoi forzare ricerca o svuotare la cache.</p>
+          <div class="int-actions">
+            <button type="button" id="btn-check-update" data-int="check-update">Cerca aggiornamenti</button>
+            <button type="button" id="btn-clear-cache" data-int="clear-cache">Pulisci cache</button>
+          </div>
+          <p id="update-status-line" style="margin:8px 0 0;font-size:12px;color:var(--fog-dim)">SW: —</p>
+        </div>
         <div class="int-block"><b>Regole & automazioni</b>
           <p>«se email non lette allora modalità lavoro» · «quando dico via esegui modalità lavoro» · «programma routine studio alle 09:30» · «focus 25»</p>
           <div class="rule-row"><b>Regole:</b> ${rulesLoad().length ? rulesLoad().map(r => memEsc(r.label)).join(" · ") : "nessuna"}</div>
@@ -5501,6 +5622,20 @@ Formato:
       const verEl = document.getElementById("app-version");
       if (verEl) { verEl.textContent = "v" + APP_VERSION; verEl.title = "Super AI Hub " + APP_VERSION + " · " + APP_BUILD; }
     } catch (e) {}
+    (function refreshSentryStatus() {
+      const el = document.getElementById("sentry-status-line");
+      if (!el) return;
+      const cfg = (window.HUB_CONFIG && window.HUB_CONFIG.sentry) || {};
+      const hasDsn = !!(cfg.dsn && String(cfg.dsn).trim());
+      if (!cfg.enabled || !hasDsn) {
+        el.textContent = "Stato: disattivato (nessun DSN in config.js)";
+        return;
+      }
+      el.textContent = window.__jarvisSentryReady
+        ? ("Stato: attivo · env " + (cfg.environment || "production"))
+        : "Stato: caricamento SDK…";
+      if (!window.__jarvisSentryReady) setTimeout(refreshSentryStatus, 1500);
+    })();
     if (navigator.onLine) setTimeout(() => flushCommandQueue(), 1500);
     setTimeout(() => { try { setApp(activeApp || "hub"); } catch (e) {} }, 800);
     setTimeout(() => { ensureNotifyPermission(); maybeAutoDigest(); }, 2500);
@@ -5535,64 +5670,215 @@ Formato:
       }
     })();
 
+    /* ===== Aggiornamenti automatici + pulizia cache ===== */
+    const UPDATE_CHECK_MS = 15 * 60 * 1000; // 15 min
+    let swRegistration = null;
+    let swRefreshing = false;
+    let updateBannerDismissed = 0;
+
+    function showUpdateBanner(detail) {
+      if (Date.now() - updateBannerDismissed < 2 * 60 * 60 * 1000) return; // silenzio 2h dopo "più tardi"
+      const ban = document.getElementById("update-banner");
+      const txt = document.getElementById("update-banner-text");
+      if (txt) {
+        txt.innerHTML = detail
+          ? ("<strong>Aggiornamento</strong> · " + detail)
+          : ("<strong>Aggiornamento</strong> · nuova versione pronta (ora v" + APP_VERSION + ")");
+      }
+      if (ban) ban.classList.add("show");
+      try { logVoice("Nuova versione pronta."); } catch (e) {}
+      try { showToast("Nuova versione disponibile"); } catch (e) {}
+    }
+    function hideUpdateBanner() {
+      const ban = document.getElementById("update-banner");
+      if (ban) ban.classList.remove("show");
+    }
+    function setUpdateStatusLine(msg) {
+      const el = document.getElementById("update-status-line");
+      if (el) el.textContent = msg;
+    }
+
+    async function clearAllCaches(reload) {
+      try {
+        if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+          navigator.serviceWorker.controller.postMessage("CLEAR_CACHE");
+        }
+        if (typeof caches !== "undefined") {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        }
+        // pulizia leggera storage temporaneo (non tocca memoria/routine)
+        try {
+          const keep = ["hub:memory:v1", "hub:memory:facts:v1", "hub:routines:v1", "hub:rules:v1",
+            "hub:custom_cmds:v1", "hub:sched:v1", "hub:webhooks:v1", "hub:persona", "hub:urls",
+            "hub:auto_open", "hub:barge_in", "hub:usage:v1", "hub:gclient", "hub:gconnected", "hub:weather:loc"];
+          const toRemove = [];
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (!k) continue;
+            if (k.startsWith("hub:") && !keep.includes(k) && !k.startsWith("hub:memory") && !k.startsWith("hub:routines")) {
+              // keep structured brain keys; drop ephemeral
+              if (/brief_cache|cmd_queue|digest|gtok|jarvis_booted/.test(k)) toRemove.push(k);
+            }
+          }
+          toRemove.forEach((k) => localStorage.removeItem(k));
+        } catch (e) {}
+        setUpdateStatusLine("Cache pulita · " + new Date().toLocaleTimeString("it-IT"));
+        try { logVoice("Cache svuotata."); } catch (e) {}
+        try { showToast("Cache pulita"); } catch (e) {}
+        if (reload !== false) {
+          try { speak("Cache svuotata. Ricarico."); } catch (e) {}
+          setTimeout(() => location.reload(), 500);
+        }
+        return true;
+      } catch (e) {
+        try { logVoice("Errore cache: " + e.message); } catch (err) {}
+        if (reload !== false) location.reload();
+        return false;
+      }
+    }
+
+    async function applyWaitingWorker(reg) {
+      const r = reg || swRegistration || (await navigator.serviceWorker.getRegistration());
+      if (r && r.waiting) {
+        r.waiting.postMessage("SKIP_WAITING");
+        // controllerchange farà reload
+        setTimeout(() => { if (!swRefreshing) location.reload(); }, 2500);
+        return true;
+      }
+      return false;
+    }
+
+    async function checkForUpdates(opts) {
+      const silent = !!(opts && opts.silent);
+      try {
+        const reg = swRegistration || (await navigator.serviceWorker.getRegistration());
+        if (!reg) {
+          if (!silent) setUpdateStatusLine("Nessun service worker registrato");
+          return { ok: false, reason: "no-sw" };
+        }
+        swRegistration = reg;
+        if (!silent) setUpdateStatusLine("Controllo aggiornamenti…");
+        await reg.update();
+        if (reg.waiting) {
+          showUpdateBanner("versione in attesa — tocca Aggiorna ora");
+          if (!silent) setUpdateStatusLine("Aggiornamento pronto (waiting)");
+          return { ok: true, waiting: true };
+        }
+        if (reg.installing) {
+          if (!silent) setUpdateStatusLine("Download aggiornamento…");
+          return { ok: true, installing: true };
+        }
+        // chiedi versione al controller
+        if (navigator.serviceWorker.controller) {
+          navigator.serviceWorker.controller.postMessage("GET_VERSION");
+          navigator.serviceWorker.controller.postMessage("CLEAN_OLD_CACHES");
+        }
+        if (!silent) {
+          setUpdateStatusLine("Aggiornato · app v" + APP_VERSION + " · " + APP_BUILD + " · " + new Date().toLocaleTimeString("it-IT"));
+          try { showToast("Nessun aggiornamento nuovo"); } catch (e) {}
+        } else {
+          setUpdateStatusLine("OK · v" + APP_VERSION + " · " + APP_BUILD);
+        }
+        return { ok: true, current: true };
+      } catch (e) {
+        if (!silent) setUpdateStatusLine("Controllo fallito: " + (e.message || e));
+        return { ok: false, error: String(e.message || e) };
+      }
+    }
+
     if ("serviceWorker" in navigator) {
-      let refreshing = false;
       navigator.serviceWorker.addEventListener("controllerchange", () => {
-        if (refreshing) return;
-        refreshing = true;
+        if (swRefreshing) return;
+        swRefreshing = true;
+        try { showToast("Aggiornamento applicato…"); } catch (e) {}
         location.reload();
+      });
+
+      navigator.serviceWorker.addEventListener("message", (event) => {
+        const d = event.data || {};
+        if (d.type === "SW_ACTIVATED") {
+          setUpdateStatusLine("SW attivo · " + (d.build || "") + " · app " + (d.version || ""));
+          hideUpdateBanner();
+        }
+        if (d.type === "SW_VERSION") {
+          setUpdateStatusLine("SW " + (d.build || d.version || "?") + " · cache " + (d.cache || "") + " · app v" + APP_VERSION);
+        }
+        if (d.type === "CACHE_CLEARED") {
+          setUpdateStatusLine("Cache SW azzerata");
+        }
+        if (d.type === "OLD_CACHES_CLEARED") {
+          /* quiet hygiene */
+        }
       });
 
       window.addEventListener("load", () => {
         navigator.serviceWorker.register("./sw.js").then((reg) => {
-          logVoice("PWA pronta.");
+          swRegistration = reg;
+          try { logVoice("PWA pronta."); } catch (e) {}
           if (!sessionStorage.getItem("jarvis_booted")) {
             sessionStorage.setItem("jarvis_booted", "1");
-            setTimeout(() => speak("Super AI Hub online. Tutti i sistemi operativi."), 600);
+            setTimeout(() => { try { speak("Super AI Hub online. Tutti i sistemi operativi."); } catch (e) {} }, 600);
           }
-          // Check updates immediately and every 60s
-          const check = () => reg.update().catch(() => {});
-          check();
-          setInterval(check, 60000);
-          reg.addEventListener("updatefound", () => {
-            const nw = reg.installing;
+
+          const onNewWorker = (nw) => {
             if (!nw) return;
             nw.addEventListener("statechange", () => {
               if (nw.state === "installed" && navigator.serviceWorker.controller) {
-                const ban = document.getElementById("update-banner");
-                if (ban) ban.classList.add("show");
-                logVoice("Nuova versione pronta.");
+                showUpdateBanner("nuova build pronta");
               }
             });
-          });
-        }).catch(() => {});
-      });
+          };
+          if (reg.installing) onNewWorker(reg.installing);
+          if (reg.waiting) showUpdateBanner("versione in attesa");
+          reg.addEventListener("updatefound", () => onNewWorker(reg.installing));
 
-      document.getElementById("btn-update-now")?.addEventListener("click", () => {
-        const regPromise = navigator.serviceWorker.getRegistration();
-        regPromise.then((reg) => {
-          if (reg?.waiting) reg.waiting.postMessage("SKIP_WAITING");
-          else location.reload();
+          // Auto-check: subito, al focus, online, ogni 15 min
+          checkForUpdates({ silent: true });
+          setInterval(() => checkForUpdates({ silent: true }), UPDATE_CHECK_MS);
+          document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "visible") checkForUpdates({ silent: true });
+          });
+          window.addEventListener("online", () => checkForUpdates({ silent: true }));
+
+          // Hygiene: pulisci cache vecchie una volta al boot
+          if (navigator.serviceWorker.controller) {
+            navigator.serviceWorker.controller.postMessage("CLEAN_OLD_CACHES");
+            navigator.serviceWorker.controller.postMessage("GET_VERSION");
+          }
+        }).catch((e) => {
+          setUpdateStatusLine("SW non registrato: " + (e && e.message));
+          try { jarvisReportError(e, { tags: { area: "service-worker" } }); } catch (err) {}
         });
       });
 
-      document.getElementById("btn-clear-cache")?.addEventListener("click", async () => {
-        try {
-          if (navigator.serviceWorker.controller) {
-            navigator.serviceWorker.controller.postMessage("CLEAR_CACHE");
-          }
-          const keys = await caches.keys();
-          await Promise.all(keys.map((k) => caches.delete(k)));
-          // also clear session token? keep token
-          logVoice("Cache svuotata. Ricarico…");
-          speak("Cache svuotata. Aggiorno l'interfaccia.");
-          setTimeout(() => location.reload(true), 600);
-        } catch (e) {
-          logVoice("Errore svuota cache: " + e.message);
-          location.reload();
+      document.getElementById("btn-update-now")?.addEventListener("click", async () => {
+        hideUpdateBanner();
+        setUpdateStatusLine("Applico aggiornamento…");
+        const applied = await applyWaitingWorker();
+        if (!applied) {
+          await clearAllCaches(true);
         }
       });
+      document.getElementById("btn-update-later")?.addEventListener("click", () => {
+        updateBannerDismissed = Date.now();
+        hideUpdateBanner();
+        setUpdateStatusLine("Aggiornamento rimandato (2 ore)");
+      });
     }
+
+    // Setup buttons (anche se SW assente: pulizia cache lato pagina)
+    document.addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-int]");
+      if (!b) return;
+      if (b.dataset.int === "check-update") {
+        await checkForUpdates({ silent: false });
+      }
+      if (b.dataset.int === "clear-cache") {
+        if (!(await askConfirm("Pulisco la cache dell'app e ricarico? Memoria e routine restano."))) return;
+        await clearAllCaches(true);
+      }
+    });
 
 
     let deferredPrompt = null;
