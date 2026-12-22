@@ -25,7 +25,7 @@ const mk = (p, { method = "POST", token = "tok-aaaa1111", origin = ORIGIN, body,
   return new Request("https://w.test" + p, { method, headers: h, body: raw });
 };
 const ctx = { waitUntil() {}, passThroughOnException() {} };
-const snap = async (w, req, env = ENV) => { const r = await w.fetch(req, env, ctx); const t = await r.text(); return { status: r.status, body: t.replace(/"(id|request_id)":"[^"]*"/g, ""), acao: r.headers.get("access-control-allow-origin"), prov: r.headers.get("x-vortex-provider") }; };
+const snap = async (w, req, env = ENV) => { const r = await w.fetch(req, env, ctx); const t = await r.text(); return { status: r.status, body: t.replace(/"(id|request_id)":"[^"]*"/g, "").replace(/"ms":\d+/g, '"ms":0'), acao: r.headers.get("access-control-allow-origin"), prov: r.headers.get("x-vortex-provider") }; };
 
 let n = 0;
 const t = async (name, fn) => { await fn(); n++; console.log("ok  " + name); };
@@ -61,7 +61,7 @@ await t("health: campi legacy intatti + agent/tools/model", async () => {
   assert.equal(r.status, 200);
   for (const k of Object.keys(a)) assert.deepEqual(b[k], a[k], k);
   assert.equal(b.agent, true);
-  assert.deepEqual(b.tools, ["get_weather", "web_search", "get_current_time"]);
+  assert.deepEqual([...b.tools].sort(), ["fetch_page", "get_current_time", "get_weather", "news_search", "web_search"]);
   assert.equal(b.model, "gemini-3.6-flash");
   assert.equal(b.search, "basic");
   assert.ok(!JSON.stringify(b).includes("gk-key"));

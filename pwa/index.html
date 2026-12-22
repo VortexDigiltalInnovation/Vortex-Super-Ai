@@ -504,7 +504,7 @@
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(4, 3, 10, 0.72);
       display: none; align-items: center; justify-content: center; padding: 16px;
-      z-index: 50; backdrop-filter: blur(8px);
+      z-index: 95; backdrop-filter: blur(8px);
     }
     .modal-backdrop.open { display: flex; }
     .modal {
@@ -1154,7 +1154,7 @@
     <div class="brand-wrap">
       <div class="mark" id="status-dot"><img src="logo.jpg" alt="Super AI Hub" /></div>
       <div class="brand-label">JARVIS · Hub</div>
-      <span class="brand-version" id="app-version" title="Super AI Hub 3.3.3">v3.3.3</span>
+      <span class="brand-version" id="app-version" title="Super AI Hub 3.4.0">v3.4.0</span>
       <span class="backend-chip" id="backend-chip" title="Backend attivo">—</span>
     </div>
     <div class="offline-banner" id="offline-banner" role="status">Sei offline. I comandi verranno messi in coda e inviati al ritorno della rete.</div>
@@ -1244,6 +1244,7 @@
 
     <form class="comp panel" id="composer">
       <button type="button" class="mic-btn mic-fab" id="mic-fab" aria-pressed="false" aria-label="Ascolto continuo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
+      <button type="button" class="mic-btn mic-fab" id="photo-btn" aria-label="Acquisisci foto o documento"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
       <input id="prompt-input" type="text" placeholder="Scrivi, usa un preset, oppure parla dopo «Ehi, Jarvis»…" />
       <button class="btn primary" type="submit">Invia</button>
     </form>
@@ -1268,6 +1269,7 @@
   </div>
 
   <script src="config.js"></script>
+  <script src="photo.js"></script>
   <script>
     /* Sentry bootstrap (solo se DSN configurato in config.js) */
     (function () {
@@ -1473,8 +1475,8 @@ Formato:
     let workerOk = false;
     let workerAgent = null; // null = non ancora verificato, true/false dopo /health
     let localJarvis = null; // null = non verificato, {ok, models, agent} dopo probe
-    const APP_VERSION = "3.3.3";
-    const APP_BUILD = "v42";
+    const APP_VERSION = "3.4.0";
+    const APP_BUILD = "v43";
     let lastBackend = "none"; // "local-openjarvis" | "worker-agent" | "worker" | "mock"
     // Bridge Sentry: contesto runtime
     try {
@@ -4124,7 +4126,7 @@ Formato:
       const r = await fetch("https://www.googleapis.com/calendar/v3" + path, Object.assign({ headers: { Authorization: "Bearer " + gTok, "Content-Type": "application/json" } }, opt || {}));
       if (r.status === 401) { gTok = null; gExp = 0; renderIntPanel(); renderBriefing(); throw new Error("sessione Google scaduta: tocca «Riconnetti»"); }
       if (!r.ok) throw new Error("Calendar HTTP " + r.status);
-      return r.json();
+      return r.status === 204 ? null : r.json();
     }
     async function gEvents(from, to) {
       const j = await gApi("/calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=20&timeMin=" + encodeURIComponent(new Date(from).toISOString()) + "&timeMax=" + encodeURIComponent(new Date(to).toISOString()));
@@ -5900,6 +5902,14 @@ Formato:
       await deferredPrompt.userChoice;
       deferredPrompt = null;
       document.getElementById("install-pwa").style.display = "none";
+    });
+    // Foto → azioni (photo.js): lettura documento con visione, verifica umana, poi calendario/.ics
+    if (window.PhotoHub) PhotoHub.init({
+      getWorker: () => ({ base: document.getElementById("worker-url").value.replace(/\/$/, ""), token: document.getElementById("worker-token").value.trim() }),
+      askConfirm, gApi, gValid, gWas, isPrivate: () => privateMode,
+      tz: () => Intl.DateTimeFormat().resolvedOptions().timeZone,
+      addNote: (text) => { const mem = memLoad(); mem.notes.push({ id: "n" + Date.now(), text, t: Date.now() }); memSave(mem); afterMemChange(); },
+      afterCalendar: () => { gEv = null; gRefresh(true); }
     });
   </script>
 <script>

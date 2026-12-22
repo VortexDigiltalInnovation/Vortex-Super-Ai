@@ -41,7 +41,7 @@ async function scenario(name, health, expect) {
   const statusAfter = await page.textContent("#worker-status");
   const stage = await page.evaluate(() => document.body.innerText);
   const res = { status, statusAfter, model: chatBody && chatBody.model, agent: chatBody && chatBody.agent,
-    sysHasTools: !!(chatBody && /get_weather/.test(chatBody.messages[0].content)),
+    sysHasTools: !!(chatBody && /Hai strumenti server-side/.test(chatBody.messages[0].content)),
     toolsShown: /tool: web_search, get_weather/.test(stage), replyShown: /Risposta di prova/.test(stage), errors };
   console.log(name, JSON.stringify(res));
   await page.screenshot({ path: `${process.argv[3]}/${name}.png` });

@@ -1,13 +1,14 @@
-/* Super AI Hub — Service Worker v42 · sentry + auto-update + cache hygiene */
-const SW_VERSION = "3.3.3";
-const SW_BUILD = "v42";
-const CACHE = "super-ai-hub-v42";
+/* Super AI Hub — Service Worker v43 · photo + sentry + auto-update + cache hygiene */
+const SW_VERSION = "3.4.0";
+const SW_BUILD = "v43";
+const CACHE = "super-ai-hub-v43";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./config.js",
   "./hub-bridge.js",
+  "./photo.js",
   "./icon-192.png",
   "./icon-512.png",
   "./logo.jpg",

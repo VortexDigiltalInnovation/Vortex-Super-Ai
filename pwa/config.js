@@ -5,8 +5,8 @@
    3. Mock locale → ultima risorsa offline
 */
 window.HUB_CONFIG = {
-  appVersion: "3.3.3",
-  appBuild: "v42",
+  appVersion: "3.4.0",
+  appBuild: "v43",
 
   /* --- Sentry (monitoraggio errori) ---
      1. Crea un progetto "Browser" su https://sentry.io
