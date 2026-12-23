@@ -1169,7 +1169,7 @@
     <div class="brand-wrap">
       <div class="mark" id="status-dot"><img src="logo.jpg" alt="Super AI Hub" /></div>
       <div class="brand-label">JARVIS · Hub</div>
-      <span class="brand-version" id="app-version" title="Super AI Hub 3.8.6">v3.8.6</span>
+      <span class="brand-version" id="app-version" title="Super AI Hub 3.8.8">v3.8.8</span>
       <span class="backend-chip" id="backend-chip" title="Backend attivo">—</span>
     </div>
     <div class="offline-banner" id="offline-banner" role="status">Sei offline. I comandi verranno messi in coda e inviati al ritorno della rete.</div>
@@ -1493,8 +1493,8 @@ Formato:
     let workerOk = false;
     let workerAgent = null; // null = non ancora verificato, true/false dopo /health
     let localJarvis = null; // null = non verificato, {ok, models, agent} dopo probe
-    const APP_VERSION = "3.8.6";
-    const APP_BUILD = "v86";
+    const APP_VERSION = "3.8.8";
+    const APP_BUILD = "v88";
     let lastBackend = "none"; // "local-openjarvis" | "worker-agent" | "worker" | "mock"
     // Bridge Sentry: contesto runtime
     try {
@@ -4676,6 +4676,20 @@ Formato:
         (part.parts || []).forEach(walk);
       };
       walk(m.payload);
+      let full = body;
+      if (!full.trim()) {
+        let html = "";
+        const walkHtml = (p) => { if (!p) return; if (p.mimeType === "text/html" && p.body && p.body.data) html += decodeB64Url(p.body.data); (p.parts || []).forEach(walkHtml); };
+        walkHtml(m.payload);
+        if (html) {
+          // DOMParser non esegue script e non scarica immagini
+          const doc = new DOMParser().parseFromString(html.replace(/<(br|\/p|\/div|\/tr|\/li|\/h\d)[^>]*>/gi, "$&\n"), "text/html");
+          doc.querySelectorAll("style,script").forEach((n) => n.remove());
+          full = doc.body.textContent || "";
+          body = full;
+        }
+      }
+      full = full.replace(/\r/g, "").replace(/[ \t\u00a0]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, 20000);
       if (!body && m.snippet) body = m.snippet;
       return {
         id: m.id,
@@ -4684,7 +4698,11 @@ Formato:
         to: gmailHeader(headers, "To"),
         date: gmailHeader(headers, "Date"),
         body: body.replace(/\s+/g, " ").trim().slice(0, 2500),
-        snippet: m.snippet || ""
+        snippet: m.snippet || "",
+        text: full,
+        threadId: m.threadId,
+        replyTo: gmailHeader(headers, "Reply-To"),
+        messageId: gmailHeader(headers, "Message-ID")
       };
     }
 
@@ -4698,7 +4716,8 @@ Formato:
     async function gMailSend({ to, subject, body, replyToId, threadId, draft }) {
       const headers = [];
       if (to) headers.push("To: " + to);
-      headers.push("Subject: " + (subject || "(senza oggetto)"));
+      const subj = String(subject || "(senza oggetto)").replace(/[\r\n]+/g, " ");
+      headers.push("Subject: " + (/^[\x20-\x7e]*$/.test(subj) ? subj : Array.from(subj).reduce((a, ch, i) => { if (i % 10 === 0) a.push(""); a[a.length - 1] += ch; return a; }, []).map((p) => "=?UTF-8?B?" + btoa(String.fromCharCode(...new TextEncoder().encode(p))) + "?=").join("\r\n ")));
       headers.push("Content-Type: text/plain; charset=utf-8");
       if (replyToId) headers.push("In-Reply-To: " + replyToId);
       if (replyToId) headers.push("References: " + replyToId);
@@ -4798,13 +4817,44 @@ Formato:
       [["Apri Gmail", () => openGmailMessage(id)], ["Chiudi", () => d.close()]].forEach(([label, fn]) => {
         const b = document.createElement("button"); b.type = "button"; b.className = "pill"; b.textContent = label; b.onclick = fn; bar.appendChild(b);
       });
-      d.addEventListener("close", () => d.remove());
+      let mail = null;
+      const button = (label, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "pill"; b.textContent = label; b.onclick = fn; bar.appendChild(b); return b; };
+      bar.style.flexWrap = "wrap";
+      button("Ascolta", () => {
+        if (!mail || !window.speechSynthesis) return;
+        if (speechSynthesis.speaking) { speechSynthesis.cancel(); return; }
+        // a frasi: i testi lunghi in un colpo solo si interrompono
+        (mail.subject + ". " + (mail.text || mail.snippet)).replace(/https?:\/\/\S+/g, "link").match(/[\s\S]{1,200}(\s|$)|[\s\S]{1,200}/g).forEach((t) => { const u = new SpeechSynthesisUtterance(t); u.lang = "it-IT"; speechSynthesis.speak(u); });
+      });
+      button("Rispondi", () => {
+        if (!mail || d.querySelector("textarea")) return;
+        const to = extractEmailAddress(mail.replyTo || mail.from);
+        if (!to) { showToast("Indirizzo del mittente non trovato"); return; }
+        const area = document.createElement("textarea");
+        area.rows = 5; area.placeholder = "Risposta a " + to; area.style.cssText = "width:100%;box-sizing:border-box;margin-top:12px;padding:10px;border-radius:10px;font:inherit";
+        const send = document.createElement("button"); send.type = "button"; send.className = "pill"; send.textContent = "Invia"; send.style.marginTop = "8px";
+        let armed = false;
+        area.oninput = () => { armed = false; send.textContent = "Invia"; };
+        send.onclick = async () => {
+          if (!area.value.trim()) return;
+          if (!armed) { armed = true; send.textContent = "Conferma invio a " + to; return; }
+          send.disabled = true; send.textContent = "Invio…";
+          try {
+            if (!gValid() && !(await gEnsure(12000))) throw new Error("sessione Google scaduta");
+            await gMailSend({ to, subject: /^re:/i.test(mail.subject) ? mail.subject : "Re: " + mail.subject, body: area.value, replyToId: mail.messageId, threadId: mail.threadId });
+            area.remove(); send.remove(); showToast("Risposta inviata");
+          } catch (e) { send.disabled = false; armed = false; send.textContent = "Invia"; showToast("Invio non riuscito: " + e.message); }
+        };
+        d.append(area, send); area.focus();
+      });
+      d.addEventListener("close", () => { try { speechSynthesis.cancel(); } catch (e) {} d.remove(); });
       document.body.appendChild(d); d.showModal();
       try {
         if (!gValid() && !(await gEnsure(12000))) throw new Error("sessione Google scaduta");
         const m = await gMailRead(id);
+        mail = m;
         title.textContent = m.subject; from.textContent = m.from + (m.date ? " · " + m.date : "");
-        body.textContent = m.body || m.snippet || "(nessun testo)";
+        body.textContent = m.text || m.snippet || "(nessun testo)";
       } catch (e) { title.textContent = "Email non caricata"; body.textContent = e.message; }
     }
     function openCalendarApp() {
@@ -7803,5 +7853,6 @@ AndroidBack.init({
 <link rel="stylesheet" href="simple.css">
 <script src="simple.js"></script>
 <script src="smart.js"></script>
+<script src="wow.js"></script>
 </body>
 </html>
