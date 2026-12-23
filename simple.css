@@ -1,0 +1,63 @@
+/* Jarvis semplice: una sola colonna, due schede (Jarvis e Setup).
+   Le funzioni non usate sono nascoste, non rimosse: per tornare alla vista completa
+   togli simple.css e simple.js da index.html. */
+body.simple{
+  --bg:#f5f5f3; --surf:#ffffff; --ink:#f5f5f3; --fog:#1b1c1f; --fog-dim:#5d6068; --line:#e1e1dd; --glass-edge:#e1e1dd; --edge:#e1e1dd; --cyan:#0f6674; --acc:#0f6674; --acc-ink:#fff;
+  background:var(--bg)!important; color:var(--fog)!important; margin:0; display:block!important; overflow-x:hidden; overflow-y:auto!important; height:auto!important;
+}
+@media (prefers-color-scheme:dark){
+  body.simple{--bg:#111214; --surf:#1a1c1f; --ink:#111214; --fog:#eceded; --fog-dim:#a2a5ac; --line:#2c2f34; --glass-edge:#2c2f34; --edge:#2c2f34; --cyan:#6fc3d0; --acc:#6fc3d0; --acc-ink:#08262b;}
+}
+body.simple :is(.field,.ripple,.vital-wrap,.particles,.rail,.insp,.ctx-bar,.cmd-center,.search-bar,.app-preview-head,.apps-panel,.mem-panel,.mic-stage,.voice-bar,.orbit,.arcs,#active-pill,#privacy-btn,#voice-toggle,#settings-toggle,#app-version,.nav-spazio){display:none!important}
+body.simple [data-simple-hide]{display:none!important}
+body.simple *{animation:none!important; text-shadow:none!important}
+
+body.simple .shell{display:flex!important; flex-direction:column!important; grid-template:none!important; width:100%; max-width:640px; height:auto!important; min-height:100dvh; margin:0 auto!important; padding:0 0 170px!important; gap:0!important; background:none!important; box-shadow:none!important; border:0!important}
+body.simple .brand-wrap{display:flex!important; flex-direction:row!important; align-items:center; gap:10px; position:sticky; top:0; z-index:40; padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px!important; background:var(--bg)!important; border:0!important; border-bottom:1px solid var(--line)!important}
+body.simple .brand-label{writing-mode:horizontal-tb!important; transform:none!important; color:var(--fog)!important; font-size:17px!important; font-weight:700; letter-spacing:0!important; text-transform:none!important; flex:1}
+body.simple .mark{width:34px!important; height:34px!important; border-radius:9px!important}
+body.simple .top{display:none!important}
+body.simple .stage{display:flex!important; flex-direction:column!important; gap:16px!important; padding:16px!important; margin:0!important; transform:none!important; overflow:visible!important; min-width:0}
+
+body.simple #stage-card{background:none!important; border:0!important; box-shadow:none!important; padding:0!important; min-height:0!important; overflow:visible!important}
+body.simple #stage-card::before, body.simple #stage-card::after{display:none!important}
+body.simple .home-hero{display:flex!important; flex-direction:column; gap:16px}
+body.simple :is(.jarvis-reply,.briefing,.int-block,.worker-bar){background:var(--surf)!important; border:1px solid var(--line)!important; border-radius:14px!important; box-shadow:none!important; padding:16px!important; margin:0!important}
+body.simple .jarvis-reply::before, body.simple .jarvis-reply::after{display:none!important}
+body.simple .jarvis-reply h3{display:none}
+body.simple .jarvis-reply p{font-size:16px!important; line-height:1.55!important; margin:0; color:var(--fog)!important; white-space:pre-line}
+body.simple .brief-head strong, body.simple .simple-title{color:var(--fog)!important; font-size:15px!important; font-weight:700; text-transform:none; letter-spacing:0}
+body.simple .quick-grid{display:grid!important; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px}
+body.simple .quick-card{background:var(--surf)!important; border:1px solid var(--line)!important; border-radius:14px!important; box-shadow:none!important; color:var(--fog)!important; min-height:64px; padding:12px 14px!important; text-align:left}
+body.simple .quick-card *{color:inherit!important}
+body.simple .quick-card:first-child{grid-column:1/-1; background:var(--acc)!important; border-color:var(--acc)!important; color:var(--acc-ink)!important}
+
+/* barra di scrittura e schede */
+body.simple .comp{display:flex!important; align-items:center; gap:8px; position:fixed!important; left:50%!important; right:auto!important; transform:translateX(-50%)!important; bottom:calc(76px + env(safe-area-inset-bottom,0px))!important; width:calc(100% - 24px); max-width:616px; margin:0!important; padding:8px!important; background:var(--surf)!important; border:1px solid var(--line)!important; border-radius:16px!important; box-shadow:0 4px 18px rgba(0,0,0,.1)!important; z-index:45; box-sizing:border-box}
+body.simple .comp input{flex:1; min-width:0; height:44px!important; font-size:16px!important; background:var(--bg)!important; color:var(--fog)!important; border:1px solid var(--line)!important; border-radius:10px!important; padding:0 12px}
+body.simple .comp .mic-btn{display:flex!important; align-items:center; justify-content:center; flex:none; width:44px!important; height:44px!important; margin:0!important}
+body.simple .comp .btn.primary{flex:none; height:44px!important; background:var(--acc)!important; color:var(--acc-ink)!important; border:0!important; box-shadow:none!important; padding:0 16px}
+body.simple .bnav{display:flex!important; position:fixed!important; left:0; right:0; bottom:0; justify-content:center; gap:8px; margin:0; padding:6px 12px calc(6px + env(safe-area-inset-bottom,0px))!important; background:var(--surf)!important; border-top:1px solid var(--line)!important; z-index:46}
+body.simple .bnav button{flex:1; max-width:300px; min-height:52px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; border:0; border-radius:12px; background:none; color:var(--fog-dim); font:700 12px system-ui,sans-serif; cursor:pointer}
+body.simple .bnav button[aria-selected="true"]{background:var(--bg); color:var(--acc)}
+body.simple .bnav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8}
+body.simple .bnav button:is([data-tab="apps"],[data-tab="voice"]){display:none!important}
+body.simple[data-tab="settings"] .comp, body.simple[data-tab="settings"] #stage-card{display:none!important}
+
+/* Setup: elenco di sezioni che si aprono una alla volta */
+body.simple:not([data-tab="settings"]) :is(.worker-bar,#int-panel){display:none!important}
+body.simple[data-tab="settings"] .shell{padding-bottom:100px!important}
+body.simple[data-tab="settings"] .worker-bar{display:flex!important; flex-direction:column!important; align-items:stretch!important; gap:8px!important}
+body.simple .worker-bar label{color:var(--fog-dim)!important; font-size:13px; text-transform:none; letter-spacing:0}
+body.simple .worker-bar :is(input,select){width:100%!important; height:44px!important; font-size:16px!important; background:var(--bg)!important; color:var(--fog)!important; border:1px solid var(--line)!important; border-radius:10px!important; box-sizing:border-box}
+body.simple[data-tab="settings"] #int-panel{display:flex!important; flex-direction:column; gap:10px!important; background:none!important; border:0!important; box-shadow:none!important; padding:0!important; margin:0!important}
+body.simple #int-panel > h2{display:none}
+body.simple .int-block > b:first-child{display:flex!important; justify-content:space-between; cursor:pointer; min-height:24px; color:var(--fog)!important; font-size:15px; margin:0!important}
+body.simple .int-block > b:first-child::after{content:"+"; color:var(--fog-dim)}
+body.simple .int-block.open > b:first-child::after{content:"\2212"}
+body.simple .int-block:not(.open) > :not(b:first-child){display:none!important}
+body.simple .int-block.open > b:first-child{margin-bottom:10px!important}
+body.simple .int-block :is(input,select,textarea){background:var(--bg)!important; color:var(--fog)!important; border:1px solid var(--line)!important}
+body.simple .int-block button, body.simple .briefing button, body.simple .worker-bar button{background:var(--bg)!important; color:var(--fog)!important; border:1px solid var(--line)!important; box-shadow:none!important; min-height:40px}
+body.simple .int-block p{color:var(--fog-dim)!important}
+body.simple :is(.briefing,.int-block,.worker-bar) :is(button,span,p){font-family:system-ui,sans-serif!important}

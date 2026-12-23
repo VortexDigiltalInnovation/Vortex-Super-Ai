@@ -559,6 +559,30 @@
     return p;
   }
 
+  // ---------- Backup cloud (rotte /v1/backup/* del Worker, database D1) ----------
+  async function backupCall(path, opt) {
+    const val = (id) => ((document.getElementById(id) || {}).value || "").trim();
+    const base = (val("worker-url") || (window.HUB_CONFIG && window.HUB_CONFIG.workerUrl) || "").replace(/\/+$/, "");
+    const token = val("worker-token");
+    if (!base) throw new Error("URL del Worker mancante in Setup");
+    if (!token) throw new Error("token del Worker mancante in Setup");
+    let res;
+    try {
+      res = await fetch(base + path, Object.assign({}, opt, {
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }
+      }));
+    } catch (e) { throw new Error("Worker non raggiungibile"); }
+    const j = await res.json().catch(() => null);
+    if (!res.ok) throw new Error((j && j.error && j.error.message) || "HTTP " + res.status);
+    if (!j) throw new Error("risposta del Worker non leggibile");
+    return j;
+  }
+  window.JarvisBackup = {
+    saveBrain: (brain) => backupCall("/v1/backup/brain", { method: "PUT", body: JSON.stringify({ brain: brain }) }),
+    loadBrain: () => backupCall("/v1/backup/brain"),
+    list: () => backupCall("/v1/backup/list")
+  };
+
   window.JarvisIntegrations = {
     handle: handle,
     load: load,

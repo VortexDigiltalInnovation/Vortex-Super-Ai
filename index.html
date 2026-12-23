@@ -1910,7 +1910,7 @@ Formato:
       const meta = APP_META[app] || APP_META.hub;
       const replyText = lastPayload
         ? (lastPayload.reply?.text || lastPayload.reply || "—")
-        : "Sistemi operativi. Usi la ricerca, un comando rapido, oppure dica «Ehi, Jarvis».";
+        : "Sistemi operativi. Scriva, parli o scelga un comando rapido.";
       const handoffText = lastPayload?.handoff ? `${lastPayload.handoff.target_app} → ${lastPayload.handoff.route}` : "In attesa";
       const src = memEsc((lastPayload?.source || "—") + (lastPayload?.tools_used?.length ? " · tool: " + lastPayload.tools_used.join(", ") : ""));
       const acts = (lastPayload && lastPayload.actions) || [];
@@ -4092,6 +4092,22 @@ Formato:
     }
 
 
+    // Backup cloud: stesso contenuto da pulsante e da comando
+    function backupSnapshot() {
+      return Object.assign(exportBrain(), {
+        ha: haLoad(),
+        integrations: window.JarvisIntegrations ? window.JarvisIntegrations.load() : null
+      });
+    }
+    async function backupRestore() {
+      if (!window.JarvisBackup) throw new Error("Modulo backup non caricato");
+      const data = await window.JarvisBackup.loadBrain();
+      const b = data.brain || data;
+      importBrain(Object.assign({ v: 1 }, b));
+      if (b.ha) haSave(b.ha);
+      if (b.integrations && window.JarvisIntegrations) window.JarvisIntegrations.save(b.integrations);
+    }
+
     /* ===== v3.3: regole se-allora, schedule, comandi custom, focus timer, weekly review ===== */
     const RULES_KEY = "hub:rules:v1";
     const CUSTOM_CMD_KEY = "hub:custom_cmds:v1";
@@ -5522,7 +5538,7 @@ Formato:
         return localPayload("Persona attiva: «" + getPersona() + "». Puoi dire persona lavoro, focus, semplice o bilanciato.", "hub.persona");
       }
       // Backup cervello
-      if (/\b(esporta|backup) (?:il )?cervello\b/i.test(q) || /\besporta tutto\b/i.test(q)) {
+      if (!/\b(r2|cloud)\b/i.test(q) && (/\b(esporta|backup) (?:il )?cervello\b/i.test(q) || /\besporta tutto\b/i.test(q))) {
         const brain = exportBrain();
         const blob = new Blob([JSON.stringify(brain, null, 2)], { type: "application/json" });
         const a = document.createElement("a");
@@ -6190,30 +6206,24 @@ Formato:
       { const b = localBasics(raw); if (b) return localPayload(b, "hub.basics"); }
       const q = raw.trim().replace(/^(jarvis|ehi jarvis)[,\s]+/i, "").replace(/[.!?]+$/, "");
       let m;
-      // Cloudflare R2 backup
-      if (/\b(backup\s+su\s+r2|salva\s+su\s+r2|backup\s+cervello)\b/i.test(q)) {
+      // Backup cloud (D1)
+      if (/\b((backup|salva)(\s+cervello)?\s+(su|sul|nel)\s+(cloud|r2)|backup\s+cervello)\b/i.test(q)) {
         try {
-          if (!window.JarvisR2) throw new Error("R2 non disponibile");
-          const brain = {
-            memory: typeof memLoad === "function" ? memLoad() : null,
-            persona: localStorage.getItem("hub:persona"),
-            exported_at: Date.now()
-          };
-          const r = await window.JarvisR2.saveBrain(brain);
-          return localPayload("Backup su R2 completato (" + (r.key || "ok") + ").", "r2.backup");
+          if (!window.JarvisBackup) throw new Error("backup non disponibile");
+          const brain = backupSnapshot();
+          const r = await window.JarvisBackup.saveBrain(brain);
+          return localPayload("Backup sul cloud completato (" + (r.key || "ok") + ").", "r2.backup");
         } catch (e) {
-          return localPayload("R2: " + e.message + ". Configura JARVIS_BUCKET e il token in Setup.", "r2.error");
+          return localPayload("Backup: " + e.message + ". Controlla il token in Setup.", "r2.error");
         }
       }
-      if (/\b(ripristina\s+da\s+r2|restore\s+r2|carica\s+backup\s+r2)\b/i.test(q)) {
+      if (/\b(ripristina\s+(da|dal)\s+(cloud|r2)|restore\s+(cloud|r2)|carica\s+backup\s+(cloud|r2))\b/i.test(q)) {
         try {
-          if (!window.JarvisR2) throw new Error("R2 non disponibile");
-          const data = await window.JarvisR2.loadBrain();
-          const b = data.brain || data;
-          if (b.memory && typeof memSave === "function") memSave(b.memory);
-          return localPayload("Ripristino da R2 completato.", "r2.restore");
+          if (!window.JarvisBackup) throw new Error("backup non disponibile");
+          await backupRestore();
+          return localPayload("Ripristino dal cloud completato.", "r2.restore");
         } catch (e) {
-          return localPayload("R2: " + e.message, "r2.error");
+          return localPayload("Backup: " + e.message, "r2.error");
         }
       }
       // Integrations MAX (AI, wiki, news, telegram, todoist, …)
@@ -6598,14 +6608,14 @@ Formato:
           </div>
           <p style="margin:8px 0 0;font-size:12px;color:var(--fog-dim)">«dì ad alexa: a tavola», «annuncia in cucina cena pronta», «pausa alexa», «volume su»</p>
         </div>
-        <div class="int-block"><b>Cloudflare R2</b>
-          <p>Backup cervello e foto sul bucket R2 del Worker (<code>JARVIS_BUCKET</code>).</p>
+        <div class="int-block"><b>Backup cloud</b>
+          <p>Backup del cervello sul database D1 del Worker.</p>
           <div class="int-actions">
-            <button type="button" data-int="r2-brain-save">Backup cervello su R2</button>
-            <button type="button" data-int="r2-brain-load">Ripristina da R2</button>
-            <button type="button" data-int="r2-list">Elenco file</button>
+            <button type="button" data-int="r2-brain-save">Backup cervello sul cloud</button>
+            <button type="button" data-int="r2-brain-load">Ripristina dal cloud</button>
+            <button type="button" data-int="r2-list">Elenco backup</button>
           </div>
-          <p style="margin:8px 0 0;font-size:12px;color:var(--fog-dim)">Richiede il token in Setup e il binding R2. Voce: «backup su r2», «ripristina da r2».</p>
+          <p style="margin:8px 0 0;font-size:12px;color:var(--fog-dim)">Richiede il token in Setup. Voce: «backup sul cloud», «ripristina dal cloud».</p>
         </div>
         <div class="int-block"><b>Riepilogo mattutino</b>
           <p>Worker + Google permanenti: agenda, email importanti e notifica. Cron server alle ~07:00 (configurabile).</p>
@@ -6824,40 +6834,25 @@ Formato:
       }
       else if (a === "r2-brain-save") {
         try {
-          if (!window.JarvisR2) throw new Error("Modulo R2 non caricato");
-          const brain = {
-            memory: typeof memLoad === "function" ? memLoad() : null,
-            persona: localStorage.getItem("hub:persona"),
-            routines: typeof routinesLoad === "function" ? routinesLoad() : null,
-            webhooks: typeof webhooksLoad === "function" ? webhooksLoad() : null,
-            ha: typeof haLoad === "function" ? haLoad() : null,
-            integrations: window.JarvisIntegrations ? window.JarvisIntegrations.load() : null,
-            exported_at: Date.now()
-          };
-          const r = await window.JarvisR2.saveBrain(brain);
-          showToast("Backup R2 ok · " + (r.key || ""));
-        } catch (e) { showToast("R2: " + e.message); }
+          if (!window.JarvisBackup) throw new Error("Modulo backup non caricato");
+          const brain = backupSnapshot();
+          const r = await window.JarvisBackup.saveBrain(brain);
+          showToast("Backup cloud ok · " + (r.key || ""));
+        } catch (e) { showToast("Backup: " + e.message); }
       } else if (a === "r2-brain-load") {
         try {
-          if (!window.JarvisR2) throw new Error("Modulo R2 non caricato");
-          const data = await window.JarvisR2.loadBrain();
-          const b = data.brain || data;
-          if (b.memory && typeof memSave === "function") memSave(b.memory);
-          if (b.persona) localStorage.setItem("hub:persona", b.persona);
-          if (b.routines && typeof routinesSave === "function") routinesSave(b.routines);
-          if (b.webhooks && typeof webhooksSave === "function") webhooksSave(b.webhooks);
-          if (b.ha && typeof haSave === "function") haSave(b.ha);
-          if (b.integrations && window.JarvisIntegrations) window.JarvisIntegrations.save(b.integrations);
-          showToast("Ripristino R2 completato");
+          if (!window.JarvisBackup) throw new Error("Modulo backup non caricato");
+          await backupRestore();
+          showToast("Ripristino completato");
           try { renderIntPanel(); renderBriefing(); } catch (e) {}
-        } catch (e) { showToast("R2: " + e.message); }
+        } catch (e) { showToast("Backup: " + e.message); }
       } else if (a === "r2-list") {
         try {
-          if (!window.JarvisR2) throw new Error("Modulo R2 non caricato");
-          const r = await window.JarvisR2.list();
+          if (!window.JarvisBackup) throw new Error("Modulo backup non caricato");
+          const r = await window.JarvisBackup.list();
           const keys = (r.objects || []).map(o => o.key).slice(0, 8).join(" · ") || "vuoto";
-          showToast("R2: " + keys);
-        } catch (e) { showToast("R2: " + e.message); }
+          showToast("Backup: " + keys);
+        } catch (e) { showToast("Backup: " + e.message); }
       }
       else if (a === "morning-test") {
         try {
@@ -7735,5 +7730,7 @@ AndroidBack.init({
   home:{isHome:function(){return typeof activeApp==="undefined"||activeApp==="hub";},go:function(){setApp("hub");}}
 });
 </script>
+<link rel="stylesheet" href="simple.css">
+<script src="simple.js"></script>
 </body>
 </html>
