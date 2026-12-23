@@ -1,7 +1,7 @@
-/* Super AI Hub — Service Worker v43 · photo + sentry + auto-update + cache hygiene */
-const SW_VERSION = "3.4.0";
-const SW_BUILD = "v43";
-const CACHE = "super-ai-hub-v43";
+/* Super AI Hub — Service Worker v46 · photo + sentry + auto-update + cache hygiene */
+const SW_VERSION = "3.4.3";
+const SW_BUILD = "v46";
+const CACHE = "super-ai-hub-v46";
 const ASSETS = [
   "./",
   "./index.html",

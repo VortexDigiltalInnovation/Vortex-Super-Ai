@@ -5,8 +5,8 @@
    3. Mock locale → ultima risorsa offline
 */
 window.HUB_CONFIG = {
-  appVersion: "3.4.0",
-  appBuild: "v43",
+  appVersion: "3.4.3",
+  appBuild: "v46",
 
   /* --- Sentry (monitoraggio errori) ---
      1. Crea un progetto "Browser" su https://sentry.io
@@ -47,5 +47,5 @@ window.HUB_CONFIG = {
     ]
   },
 
-  googleClientId: ""
+  googleClientId: "331743161733-6s5fg1d8obd4piosef9gnu3aei1l769n.apps.googleusercontent.com"
 };
