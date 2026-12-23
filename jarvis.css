@@ -1,0 +1,62 @@
+/* JARVIS Hub: tema chiaro "alba", scuro "analisi", orb a due variabili. Togli jarvis.css/js da index.html per tornare a prima. */
+body.simple{--bg:#fdf1e6;--surf:rgba(255,255,255,.62);--fog:#35303a;--fog-dim:#6b616b;--line:rgba(255,255,255,.85);--acc:#b9432b;--acc-ink:#fff;--violet:#5b2f91;--bar:rgba(255,248,244,.88);
+ --cognitive_load:.15;--presence_index:.85;
+ background:radial-gradient(120% 55% at 0 0,#ffb7a5 0,transparent 65%),radial-gradient(90% 50% at 100% 45%,#d3e6d2 0,transparent 70%),radial-gradient(100% 45% at 0 100%,#c5abe6 0,transparent 70%),#fdf1e6!important;background-attachment:fixed!important}
+@media (prefers-color-scheme:dark){body.simple{--bg:#0a1424;--surf:rgba(150,180,220,.11);--fog:#eef5ff;--fog-dim:#a9b8cd;--line:rgba(190,215,255,.2);--acc:#8fe3ff;--acc-ink:#05202c;--violet:#a9e6ff;--bar:rgba(12,22,40,.92);--cognitive_load:.75;--presence_index:.2;
+ background:radial-gradient(110% 40% at 100% 38%,#2a3f7a 0,transparent 70%),radial-gradient(90% 35% at 0 55%,#1c2f55 0,transparent 70%),#0a1424!important}}
+body.simple .shell{padding-bottom:calc(190px + env(safe-area-inset-bottom,0px))!important}
+body.simple .brand-wrap{background:var(--bar)!important;border:0!important;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+body.simple .brand-label{font:400 30px/1.1 'Instrument Serif',serif!important;color:var(--acc)!important}
+.jv-state{display:none}
+body.simple .jv-state{display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:99px;background:var(--surf);border:1px solid var(--line);color:var(--violet);font:600 13px system-ui}
+html body.simple #wow-open,body.simple .quick-grid,body.simple #stage-card #briefing,body.simple #stage-card #scadenze,body.simple #stage-card .search-bar,body.simple .home-hero>div:has(>.quick-grid){display:none!important}
+body.simple:not(.jv-asked) #stage-card .jarvis-reply{display:none!important}
+body.simple #jv-home{display:flex;flex-direction:column;gap:14px;color:var(--fog);font-family:system-ui,sans-serif}
+html body.simple:not([data-tab="hub"]) :is(#jv-home,#stage-card,#composer){display:none!important}
+#jv-home h2{margin:6px 2px -4px;font-size:15px;font-weight:600;color:var(--fog-dim)}
+.jv-card,body.simple .jarvis-reply{background:var(--surf)!important;border:1px solid var(--line)!important;border-radius:24px!important;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 8px 24px rgba(60,30,60,.09)!important}
+.jv-card{padding:16px;color:var(--fog);text-align:left;font:15px/1.4 system-ui}
+button.jv-card{min-height:44px;cursor:pointer;width:100%}
+.jv-card small{display:block;color:var(--fog-dim);font-size:13px}
+.jv-card b{color:var(--violet)}
+.jv-hero{display:grid;grid-template-columns:1fr 128px;gap:10px;align-items:center;min-height:190px;border-radius:30px!important;background:linear-gradient(120deg,#d9603a,#e9838a)!important;color:#fff!important}
+@media (prefers-color-scheme:dark){.jv-hero{background:var(--surf)!important}}
+.jv-hero strong{display:block;font:400 32px/1.05 'Instrument Serif',serif;margin-bottom:6px}
+.jv-hero span{display:block;font-size:14px}
+.jv-hero em{display:inline-flex;align-items:center;min-height:44px;margin-top:12px;padding:0 18px;border:1px solid #fff9;border-radius:99px;font-style:normal;font-weight:600}
+.jv-orb{--orb-density:calc(.25 + var(--cognitive_load)*.75);--orb-temp:calc(2200 + (1 - var(--presence_index))*3800);--orb-edge:calc(12px - var(--cognitive_load)*10px);
+ position:relative;width:128px;height:128px;border-radius:50%;box-shadow:0 0 calc(18px + var(--orb-edge)*2) rgba(255,205,150,.75)}
+.jv-orb i{position:absolute;inset:0;border-radius:50%;background:center/cover;transition:opacity .9s}
+.jv-orb i:nth-child(1){background-image:url(orb-warm.webp);opacity:calc(1 - var(--cognitive_load))}
+.jv-orb i:nth-child(2){background-image:url(orb-cold.webp);opacity:var(--cognitive_load);filter:saturate(calc(.8 + var(--orb-density)*.4))}
+.jv-orb i:nth-child(3){background-image:url(orb-mix.webp);opacity:0}
+.jv-mid .jv-orb i:nth-child(3){opacity:1}
+html body.simple .jv-orb{animation:jvb 5s ease-in-out infinite!important}
+html body.simple .jv-busy .jv-orb,html body.simple.jv-busy .jv-orb{animation-duration:1.3s!important}
+@keyframes jvb{50%{transform:scale(1.05)}}
+.jv-modes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+@media (max-width:370px){.jv-modes{grid-template-columns:1fr 1fr}}
+.jv-modes button{min-height:96px;border:1px solid var(--line);border-radius:20px;background:color-mix(in srgb,var(--c) 18%,var(--surf));color:var(--fog);font:600 14px system-ui;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+.jv-modes svg{width:28px;height:28px;fill:none;stroke:var(--c);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.jv-mail{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:center;padding:12px}
+.jv-mail i{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--line);font-style:normal;font-weight:700}
+.jv-mail span,.jv-mail small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jv-sk{display:block;height:64px;border-radius:20px;background:linear-gradient(90deg,var(--surf) 25%,var(--line) 50%,var(--surf) 75%) 0 0/200% 100%}
+html body.simple .jv-sk{animation:jvs 1.2s linear infinite!important}
+@keyframes jvs{to{background-position:-200% 0}}
+button:active{transform:scale(.97)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+/* composer */
+body.simple .comp{border-radius:99px!important;background:var(--bar)!important;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);gap:4px}
+body.simple .comp .mic-btn{margin:0!important;border:0!important;background:transparent!important}
+body.simple .comp input{background:transparent!important;border:0!important}
+body.simple .comp .btn.primary{width:44px;padding:0!important;border-radius:50%!important;font-size:0!important}
+body.simple .comp .btn.primary::after{content:"↑";font-size:22px}
+/* barra inferiore a 4 schede */
+html body.simple #bnav{display:grid!important;grid-template-columns:repeat(4,1fr);background:var(--bar)!important;padding-left:max(8px,env(safe-area-inset-left,0px))!important;padding-right:max(8px,env(safe-area-inset-right,0px))!important}
+html body.simple #bnav button[data-tab]{display:flex!important;max-width:none;background:none}
+html body.simple #bnav button[aria-selected="true"]{background:var(--surf);color:var(--acc)}
+/* schede App e Voce */
+html body.simple[data-tab="apps"] .rail{display:grid!important;grid-template-columns:1fr 1fr;gap:10px;padding:16px!important;background:none!important;border:0!important;width:auto!important;height:auto!important;box-sizing:border-box}
+html body.simple[data-tab="apps"] .rail button{min-height:80px;width:auto!important;height:auto!important;writing-mode:horizontal-tb!important;transform:none!important;border-radius:22px!important;background:var(--surf)!important;border:1px solid var(--line)!important;color:var(--fog)!important;font:600 16px system-ui!important}
+html body.simple[data-tab="voice"] #mic-stage{display:flex!important}

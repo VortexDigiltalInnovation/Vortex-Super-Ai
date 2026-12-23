@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Super AI Hub</title>
   <meta name="description" content="Jarvis — agente vocale multi-app con meteo, calendario, memoria e Worker LLM" />
-  <meta name="theme-color" content="#07060c" media="(prefers-color-scheme: dark)" />
-  <meta name="theme-color" content="#f6f3ee" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0a1424" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#fdf1e6" media="(prefers-color-scheme: light)" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -1169,7 +1169,7 @@
     <div class="brand-wrap">
       <div class="mark" id="status-dot"><img src="logo.jpg" alt="Super AI Hub" /></div>
       <div class="brand-label">JARVIS · Hub</div>
-      <span class="brand-version" id="app-version" title="Super AI Hub 3.8.9">v3.8.9</span>
+      <span class="brand-version" id="app-version" title="Super AI Hub 3.9.0">v3.9.0</span>
       <span class="backend-chip" id="backend-chip" title="Backend attivo">—</span>
     </div>
     <div class="offline-banner" id="offline-banner" role="status">Sei offline. I comandi verranno messi in coda e inviati al ritorno della rete.</div>
@@ -1493,8 +1493,8 @@ Formato:
     let workerOk = false;
     let workerAgent = null; // null = non ancora verificato, true/false dopo /health
     let localJarvis = null; // null = non verificato, {ok, models, agent} dopo probe
-    const APP_VERSION = "3.8.9";
-    const APP_BUILD = "v89";
+    const APP_VERSION = "3.9.0";
+    const APP_BUILD = "v90";
     let lastBackend = "none"; // "local-openjarvis" | "worker-agent" | "worker" | "mock"
     // Bridge Sentry: contesto runtime
     try {
@@ -7855,5 +7855,7 @@ AndroidBack.init({
 <script src="smart.js"></script>
 <script src="daily.js"></script>
 <script src="wow.js"></script>
+  <link rel="stylesheet" href="jarvis.css">
+  <script src="jarvis.js"></script>
 </body>
 </html>
