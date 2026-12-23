@@ -1143,10 +1143,7 @@
       *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
     }
 </style>
-  <script src="./native-perf.js"></script>
-  <script src="./native-notify.js" defer></script>
   <script src="./integrations-max.js" defer></script>
-  <script src="./r2-client.js" defer></script>
   <style>
     .nav-spazio{display:none}
     /* spazio finale: l'ultimo comando non deve restare sotto la barra in basso */
@@ -2713,6 +2710,9 @@ Formato:
           if (payload.tool !== "hub.briefing") {
             payload.reply = { text: "Non riesco a contattare l'AI (" + e.message + "). Non ho eseguito nulla.", language: "it" };
             payload.actions = [];
+            payload.primary_app = "hub";
+            delete payload.handoff;
+            if (!document.getElementById("worker-token").value.trim()) payload.reply.text = "Per questa domanda serve l'AI: inserisci il token in Setup. Non ho eseguito nulla.";
           }
           lastBackend = "mock";
           setBackendChip("warn", "Offline");
@@ -2736,9 +2736,6 @@ Formato:
       try { payload.reply.text = personaModifier(payload.reply.text || ""); } catch (e) {}
       lastReplyText = payload.reply.text;
       sessionPush("assistant", payload.reply.text);
-      if (payload.tool === "hub.briefing" || payload.tool === "hub.day_plan" || /buongiorno|buonasera|agenda|promemoria/i.test(payload.reply.text || "")) {
-        try { briefCacheSave(payload.reply.text); } catch (e) {}
-      }
       (payload.actions || []).forEach(a => { if (a && a.app) usageTrack("app", a.app); });
       jsonBox.textContent = JSON.stringify(payload, null, 2);
       traceBox.textContent = `trace_id: ${payload.trace_id}\nprimary: ${payload.primary_app}\nsource: ${payload.source || "?"}\nbackend: ${lastBackend || "?"}${payload.tools_used && payload.tools_used.length ? "\ntools: " + payload.tools_used.join(", ") : ""}\nfrom: ${fromVoice ? "voice" : "text"}`;
@@ -2749,7 +2746,7 @@ Formato:
       let firstHref = null;
       for (const act of (payload.actions || [])) {
         let status = "queued";
-        if (act.requires_confirmation || !/^(open_|suggest_)/.test(String(act.tool || ""))) {
+        if (act.requires_confirmation || (act.app !== "hub" && /^(log_|add_|send_|delete_)/.test(String(act.tool || "")))) {
           const ok = await askConfirm(`Consentire l'azione ${act.app}.${act.tool}?`);
           status = ok ? "approved" : "skipped";
         } else {
@@ -3740,7 +3737,7 @@ Formato:
     async function fetchServerBriefing() {
       try {
         const base = (typeof gWorkerBase === "function" ? gWorkerBase() : "") || "";
-        if (!base) return null;
+        if (!base || !(document.getElementById("g-token")?.value || "").trim()) return null;
         const id = typeof gDeviceId === "function" ? gDeviceId() : localStorage.getItem("hub:device_id");
         if (!id) return null;
         const r = await fetch(base.replace(/\/+$/, "") + "/google/briefing/text?device_id=" + encodeURIComponent(id), {
@@ -6062,8 +6059,9 @@ Formato:
       }
 
       // --- Apri / lancia app dal registro ---
-      if ((m = s.match(/^(?:apri|lancia|avvia|apri(?:mi)?)\s+(?:l['']?\s*)?(?:app\s+)?(.+)$/i))) {
+      if ((m = s.match(/^(?:apri(?:mi)?|lancia|avvia)\s+(?:l[’']\s*|(?:il|lo|la|i|gli|le)\s+)?(?:app\s+)?(.+)$/i))) {
         const target = m[1].trim().replace(/[?.!]+$/, "");
+        if (/\b(email|e-mail|mail|posta|inbox)\b/i.test(target)) return null;
         // impostazioni special-cased below also
         const settingsHit = resolveSettingsPhrase(target);
         if (settingsHit) return settingsHit;
@@ -6173,7 +6171,23 @@ Formato:
       return EXT_APP_REGISTRY.map(function (a) { return a.names[0]; });
     }
 
+    function localBasics(raw) {
+      const t = String(raw || "").trim().toLowerCase().replace(/[?!.]+$/, "");
+      const now = new Date();
+      if (/^(che ore sono|che ora è|dimmi l'ora)$/.test(t)) return "Sono le " + now.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) + ".";
+      if (/^(che giorno è( oggi)?|che data è( oggi)?|quanti ne abbiamo( oggi)?)$/.test(t)) return "Oggi è " + now.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + ".";
+      if (/^(aiuto|help|cosa sai fare|comandi)$/.test(t)) return "Puoi dirmi: «buongiorno», «meteo a Roma», «ricordati che…», «ricordami di… domani alle 18», «cosa ho in calendario», «apri le email», «focus 25», «cambio eur usd», «prezzo bitcoin», «notizie».";
+      const m = t.match(/^(?:quanto fa |calcola )?(-?\d+(?:[.,]\d+)?)\s*(\+|-|x|\*|×|\/|:|più|meno|per|diviso)\s*(-?\d+(?:[.,]\d+)?)$/);
+      if (m) {
+        const a = parseFloat(m[1].replace(",", ".")), b = parseFloat(m[3].replace(",", ".")), op = m[2];
+        const r = /^(\+|più)$/.test(op) ? a + b : /^(-|meno)$/.test(op) ? a - b : /^(x|\*|×|per)$/.test(op) ? a * b : b === 0 ? null : a / b;
+        return r === null ? "Non si può dividere per zero." : "Fa " + Number(r.toFixed(8)).toLocaleString("it-IT") + ".";
+      }
+      return null;
+    }
+
     async function handleIntegrationCommand(raw) {
+      { const b = localBasics(raw); if (b) return localPayload(b, "hub.basics"); }
       const q = raw.trim().replace(/^(jarvis|ehi jarvis)[,\s]+/i, "").replace(/[.!?]+$/, "");
       let m;
       // Cloudflare R2 backup
@@ -6389,7 +6403,21 @@ Formato:
         } catch (e) { return localPayload("Non riesco a leggere il calendario: " + e.message); }
       }
       if (/\b(meteo|che tempo fa|che tempo far[àa]|previsioni|ombrello|piove|piover[àa]|temperatura|fa freddo|fa caldo)\b/i.test(q)) {
-        if (!wxLoc()) return localPayload("Dimmi la città, ad esempio «imposta città Roma», oppure usa la posizione dal pannello Collegamenti in Setup.");
+        const city = q.match(/\b(?:meteo|tempo fa|previsioni|piove|piover[àa])\s+(?:a|ad|di|per)\s+(?!che\b)([a-zà-ù' -]+?)(?:\s+(?:oggi|domani|dopodomani|stasera))?[?.!]*$/i);
+        if (city) {
+          const saved = localStorage.getItem(WX_LOC);
+          try {
+            const loc = await wxGeocode(city[1].trim());
+            if (!loc) return localPayload("Non trovo «" + city[1].trim() + "».");
+            await wxLoad();
+            const day = /\bdopodomani\b/i.test(q) ? 2 : /\bdomani\b/i.test(q) ? 1 : 0;
+            return localPayload(wxAnswer(day, /\b(ombrello|piove|piover)/i.test(q)), "weather.get", { day });
+          } catch (e) { return localPayload("Non riesco a leggere il meteo: " + e.message); }
+          finally {
+            if (saved !== null) { localStorage.setItem(WX_LOC, saved); wxData = null; }
+          }
+        }
+        if (!wxLoc()) return localPayload("Dimmi la città, ad esempio «meteo a Roma».");
         try {
           await wxLoad();
           const multi = /\b(e |oggi e |previsioni|prossimi giorni|tre giorni)\b/i.test(q) || (/\boggi\b/i.test(q) && /\bdomani\b/i.test(q));

@@ -90,7 +90,7 @@
   async function fx(base, quote) {
     base = (base || "EUR").toUpperCase();
     quote = (quote || "USD").toUpperCase();
-    const j = await jfetch("https://api.exchangerate.host/latest?base=" + base + "&symbols=" + quote);
+    const j = await jfetch("https://api.frankfurter.dev/v1/latest?from=" + base + "&to=" + quote);
     const rate = j && j.rates && j.rates[quote];
     if (!rate) throw new Error("Tasso non disponibile");
     return "1 " + base + " = " + rate + " " + quote;
@@ -400,7 +400,7 @@
     }
 
     // FX
-    if ((m = q.match(/^(?:cambio|tasso|quant[''][eè]\s+1)\s+([a-z]{3})\s*(?:in|\/)\s*([a-z]{3})$/i))) {
+    if ((m = q.match(/^(?:cambio|tasso|quant[''][eè]\s+1)\s+([a-z]{3})(?:\s+in\s+|\s*\/\s*|\s+)([a-z]{3})$/i))) {
       try { return localPayload(await fx(m[1], m[2]), "int.fx"); }
       catch (e) { return localPayload("Cambio: " + e.message, "int.fx_error"); }
     }
