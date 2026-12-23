@@ -1,0 +1,14 @@
+name = "jarvis-google"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+ALLOWED_ORIGIN = "https://vortexdigiltalinnovation.github.io"
+TIMEZONE = "Europe/Rome"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "jarvis-google"
+database_id = "DA-COMPILARE"
+# Segreti (wrangler secret put NOME): HUB_TOKEN ENC_KEY GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET OWNER_EMAIL
+#   VAPID_PUBLIC_KEY VAPID_PRIVATE_KEY VAPID_SUBJECT
