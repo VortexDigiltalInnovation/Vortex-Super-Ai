@@ -18,6 +18,8 @@
     if (b.wx) list.push(["Meteo", [b.wx.text, b.wx.umbrella ? "Porta l'ombrello." : ""]]);
     var ev = (b.ev || []).slice(0, 4);
     list.push(["Agenda", ev.length ? ev.map(function (e) { return evTime(e) + ", " + e.title; }) : ["Nessun appuntamento da mostrare."]]);
+    var sc = window.Scadenze ? Scadenze.soon() : [];
+    if (sc.length) list.push(["Scadenze", sc]);
     var mail = (gMail || []).filter(function (m) { return m.unread; });
     list.push(["Email", mail.length ? [mail.length + " da leggere"].concat(mail.slice(0, 3).map(function (m) { return m.from.replace(/<.*>/, "").replace(/"/g, "").trim() + ": " + m.subject; })) : ["Nessuna email non letta da mostrare."]]);
     if (b.rems && b.rems.length) list.push(["Promemoria", b.rems.slice(0, 4).map(function (r) { return r.text; })]);

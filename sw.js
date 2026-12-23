@@ -1,7 +1,7 @@
 /* Super AI Hub: notifiche push e apertura senza rete (prima la rete, la cache solo di riserva) */
 const PREFIX = "saih-";
-const CACHE = PREFIX + "v88";
-const FILES = ["./", "./index.html", "./config.js", "./integrations-max.js", "./photo.js", "./simple.js", "./simple.css", "./smart.js", "./wow.js", "./manifest.webmanifest", "./logo.jpg", "./icon-192.png", "./icon-512.png"];
+const CACHE = PREFIX + "v89";
+const FILES = ["./", "./index.html", "./config.js", "./integrations-max.js", "./photo.js", "./simple.js", "./simple.css", "./smart.js", "./wow.js", "./daily.js", "./manifest.webmanifest", "./logo.jpg", "./icon-192.png", "./icon-512.png"];
 self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))); });
 // si eliminano solo le vecchie cache di questa app, non quelle di altre app sullo stesso dominio
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n.startsWith(PREFIX) && n !== CACHE).map((n) => caches.delete(n)))).then(() => self.clients.claim())));
