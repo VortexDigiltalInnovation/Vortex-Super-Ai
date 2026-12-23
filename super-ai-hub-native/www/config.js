@@ -24,7 +24,7 @@ window.HUB_CONFIG = {
 
   workerUrl: "https://bitter-lab-755f.vortexdigitalinnovation.workers.dev",
   workerToken: "", // NON inserire: config.js è pubblico. Il token si digita in Setup.
-  googleWorkerUrl: "", // URL di jarvis-google dopo la pubblicazione
+  googleWorkerUrl: "https://jarvis-google.vortexdigitalinnovation.workers.dev",
 
   model: "auto",
   chatTimeoutMs: 20000,

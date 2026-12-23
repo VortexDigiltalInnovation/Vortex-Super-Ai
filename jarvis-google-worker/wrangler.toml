@@ -9,6 +9,6 @@ TIMEZONE = "Europe/Rome"
 [[d1_databases]]
 binding = "DB"
 database_name = "jarvis-google"
-database_id = "DA-COMPILARE"
+database_id = "a4aa5aa4-32b3-4ccc-9dc5-526848002446"
 # Segreti (wrangler secret put NOME): HUB_TOKEN ENC_KEY GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET OWNER_EMAIL
 #   VAPID_PUBLIC_KEY VAPID_PRIVATE_KEY VAPID_SUBJECT
