@@ -1,91 +1,12 @@
-/* Super AI Hub — Service Worker v24 · 2.10 */
-const CACHE = "super-ai-hub-v24";
-const ASSETS = [
-  "./",
-  "./index.html",
-  "./manifest.webmanifest",
-  "./config.js",
-  "./hub-bridge.js",
-  "./icon-192.png",
-  "./icon-512.png",
-  "./logo.jpg",
-  "./sw.js"
-];
-
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
-  );
+/* Super AI Hub: solo notifiche push, nessuna cache */
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.map((n) => caches.delete(n)))).then(() => self.clients.claim())));
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data.json(); } catch (x) {}
+  e.waitUntil(self.registration.showNotification(d.title || "Jarvis", { body: d.body || "", tag: d.tag || "jarvis", icon: "./icon-192.png" }));
 });
-
-self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
-  );
-});
-
-self.addEventListener("message", (event) => {
-  if (event.data === "SKIP_WAITING") self.skipWaiting();
-  if (event.data === "CLEAR_CACHE") {
-    event.waitUntil(
-      caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))).then(() => {
-        if (event.source) event.source.postMessage({ type: "CACHE_CLEARED" });
-      })
-    );
-  }
-});
-
-self.addEventListener("fetch", (event) => {
-  const url = new URL(event.request.url);
-  // meteo, Google e altri siti: sempre rete, mai cache
-  if (url.origin !== self.location.origin) return;
-
-  // API / worker: network only
-  if (
-    url.hostname.includes("workers.dev") ||
-    url.pathname.includes("/v1/") ||
-    event.request.method !== "GET"
-  ) {
-    return;
-  }
-
-  // HTML: network-first so updates land quickly
-  const isHTML =
-    event.request.mode === "navigate" ||
-    (event.request.headers.get("accept") || "").includes("text/html") ||
-    url.pathname.endsWith(".html") ||
-    url.pathname.endsWith("/");
-
-  if (isHTML) {
-    event.respondWith(
-      fetch(event.request)
-        .then((res) => {
-          if (res && res.ok) {
-            const clone = res.clone();
-            caches.open(CACHE).then((c) => c.put(event.request, clone));
-          }
-          return res;
-        })
-        .catch(() => caches.match(event.request).then((r) => r || caches.match("./index.html")))
-    );
-    return;
-  }
-
-  // Static: cache-first, refresh in background
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const fetched = fetch(event.request)
-        .then((res) => {
-          if (res && res.ok) {
-            const clone = res.clone();
-            caches.open(CACHE).then((c) => c.put(event.request, clone));
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || fetched;
-    })
-  );
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window" }).then((c) => c.length ? c[0].focus() : self.clients.openWindow("./")));
 });

@@ -1,7 +1,7 @@
 {
   "name": "Super AI Hub",
   "short_name": "AI Hub",
-  "description": "Orchestratore vocale multi-app con wake word e Worker LLM",
+  "description": "Jarvis — agente vocale multi-app con meteo, calendario, memoria e Worker LLM",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
