@@ -61,3 +61,17 @@ body.simple .int-block :is(input,select,textarea){background:var(--bg)!important
 body.simple .int-block button, body.simple .briefing button, body.simple .worker-bar button{background:var(--bg)!important; color:var(--fog)!important; border:1px solid var(--line)!important; box-shadow:none!important; min-height:40px}
 body.simple .int-block p{color:var(--fog-dim)!important}
 body.simple :is(.briefing,.int-block,.worker-bar) :is(button,span,p){font-family:system-ui,sans-serif!important}
+
+/* Cosa ho imparato (solo in Setup) */
+body.simple:not([data-tab="settings"]) #learned{display:none}
+body.simple #learned{background:var(--surf); border:1px solid var(--line); border-radius:14px; padding:16px; font:14px system-ui,sans-serif; color:var(--fog)}
+body.simple #learned h3{margin:0 0 10px; font-size:15px}
+body.simple #learned ul{list-style:none; margin:10px 0 0; padding:0}
+body.simple #learned li{display:flex; gap:10px; align-items:center; justify-content:space-between; border-top:1px solid var(--line); padding:8px 0}
+body.simple #learned button{background:var(--bg); color:var(--fog); border:1px solid var(--line); border-radius:10px; min-height:36px; padding:0 10px}
+body.simple #learned p{color:var(--fog-dim); margin:10px 0 0}
+
+body.simple .outfit-photos{display:flex; gap:8px; overflow-x:auto; margin-top:12px}
+body.simple .outfit-photos img{width:84px; height:104px; object-fit:contain; flex:none; border:1px solid var(--line); border-radius:10px; background:#fff}
+
+body.simple .home-hero > .mini:not(.jarvis-reply), body.simple #stage-card .mini:not(.jarvis-reply){display:none!important}

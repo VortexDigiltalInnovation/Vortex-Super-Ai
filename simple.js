@@ -20,7 +20,7 @@
       block.classList.toggle("open", !!opened[name]);
     });
     document.querySelectorAll(".quick-card").forEach(function (card) {
-      card.toggleAttribute("data-simple-hide", HIDE_CARDS.test(card.textContent.trim()));
+      card.toggleAttribute("data-simple-hide", !card.dataset.smart && HIDE_CARDS.test(card.textContent.trim()));
     });
   }
 
