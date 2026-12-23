@@ -12,6 +12,7 @@
   var home = el("div"); home.id = "jv-home";
   home.innerHTML = '<button type="button" class="jv-card" data-go="scad"></button>' +
     '<button type="button" class="jv-card jv-hero" data-go="brief"><div><strong>Briefing di oggi</strong><span class="jv-wx">Riassunto, priorità e meteo</span><em>Avvia briefing ▶</em></div><div class="jv-orb" aria-hidden="true"><i></i><i></i><i></i></div></button>' +
+    '<h2>A tavola</h2><div class="jv-days" role="group" aria-label="Giorno"></div><div class="jv-card jv-food"></div><h2>Lista della spesa</h2><div class="jv-card jv-shop"></div>' +
     '<h2>Modalità</h2><div class="jv-modes"></div><h2>Email</h2><div class="jv-list" aria-live="polite" style="display:grid;gap:10px"></div>';
   stage.insertBefore(home, card);
 
@@ -26,7 +27,10 @@
 
   home.addEventListener("click", function (e) {
     var x = e.target.closest("button"); if (!x) return;
-    if (x.dataset.ask) { input.value = x.dataset.ask; document.getElementById("composer").requestSubmit(); }
+    if (x.dataset.day) { picked = x.dataset.day; all = false; bio(); }
+    else if (x.dataset.go === "day" || x.dataset.go === "week") { week = x.dataset.go === "week"; all = false; bio(); }
+    else if (x.dataset.go === "more") { all = !all; bio(); }
+    else if (x.dataset.ask) { input.value = x.dataset.ask; document.getElementById("composer").requestSubmit(); }
     else if (x.dataset.go === "brief") { var w = document.getElementById("wow-open"); if (w) w.click(); }
     else if (x.dataset.go === "setup") setTab("settings");
     else if (x.dataset.go === "scad") {
@@ -50,6 +54,45 @@
     try { return await run.apply(this, arguments); }
     finally { if (!--busy) { b.classList.remove("jv-busy"); state.textContent = "Pronto"; rest(); } }
   };
+
+  /* Piatti e spesa pubblicati da Bio (stesso dominio, sola lettura) */
+  var all = false, week = false, picked = "", lastBio = "";
+  var DAYS = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
+  function bio() {
+    var d = ((readSnapshots().bio || {}).data) || {}, today = DAYS[(new Date().getDay() + 6) % 7], day = picked || today;
+    var sig = JSON.stringify([today, day, week, all, d.piatti_settimana, d.lista_spesa, d.spesa_giorni]);
+    if (sig === lastBio) return; lastBio = sig;
+    var food = home.querySelector(".jv-food"), shop = home.querySelector(".jv-shop");
+    food.textContent = ""; shop.textContent = "";
+    var chips = home.querySelector(".jv-days"); chips.textContent = "";
+    DAYS.forEach(function (x) {
+      var c = chips.appendChild(el("button", x === today ? "jv-today" : "", x));
+      c.type = "button"; c.dataset.day = x; c.setAttribute("aria-pressed", String(x === day));
+    });
+    var meals = d.piatti_settimana && d.piatti_settimana[day];
+    if (!meals) food.textContent = "Apri Bio una volta per vedere qui i piatti.";
+    else meals.forEach(function (m) {
+      var p = food.appendChild(el("p"));
+      p.appendChild(el("small", "", m[0].charAt(0).toUpperCase() + m[0].slice(1) + (m[2] === 1 ? " · fatto ✓" : m[2] === -1 ? " · saltato" : "")));
+      p.appendChild(el("span", "", m[1]));
+    });
+    var tabs = shop.appendChild(el("div", "jv-seg"));
+    [["day", "Solo " + day], ["week", "Settimana"]].forEach(function (t) {
+      var x = tabs.appendChild(el("button", "", t[1]));
+      x.type = "button"; x.dataset.go = t[0]; x.setAttribute("aria-pressed", String((t[0] === "week") === week));
+    });
+    var list = week ? d.lista_spesa : d.spesa_giorni && d.spesa_giorni[day];
+    if (!list) { shop.appendChild(el("p", "", "Apri Bio aggiornata una volta per vedere la spesa.")); return; }
+    if (!list.length) { shop.appendChild(el("p", "", week ? "Hai comprato tutto." : "Nessun ingrediente calcolato per " + day + ".")); return; }
+    shop.appendChild(el("b", "", week ? d.spesa_totale + " da comprare" : list.length + " ingredienti (✓ già presi)"));
+    var ul = shop.appendChild(el("ul"));
+    (all ? list : list.slice(0, 6)).forEach(function (v) { ul.appendChild(el("li", "", v)); });
+    if (list.length > 6) {
+      var more = shop.appendChild(el("button", "jv-more", all ? "Mostra meno" : "Mostra tutte"));
+      more.type = "button"; more.dataset.go = "more";
+    }
+  }
+  window.addEventListener("storage", bio);
 
   var start = Date.now(), last = "";
   function paint() {
@@ -78,5 +121,5 @@
       row.appendChild(t); list.appendChild(row);
     });
   }
-  rest(); paint(); setInterval(paint, 2000);
+  rest(); paint(); bio(); setInterval(function () { paint(); bio(); }, 2000);
 })();

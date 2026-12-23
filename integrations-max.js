@@ -593,6 +593,6 @@
     discordEmbed: discordEmbed,
     discordStatus: discordStatus,
     applyFreePreset: applyFreePreset,
-    version: "3.9.0"
+    version: "3.9.2"
   };
 })();
