@@ -1169,7 +1169,7 @@
     <div class="brand-wrap">
       <div class="mark" id="status-dot"><img src="logo.jpg" alt="Super AI Hub" /></div>
       <div class="brand-label">JARVIS · Hub</div>
-      <span class="brand-version" id="app-version" title="Super AI Hub 3.8.3">v3.8.3</span>
+      <span class="brand-version" id="app-version" title="Super AI Hub 3.8.6">v3.8.6</span>
       <span class="backend-chip" id="backend-chip" title="Backend attivo">—</span>
     </div>
     <div class="offline-banner" id="offline-banner" role="status">Sei offline. I comandi verranno messi in coda e inviati al ritorno della rete.</div>
@@ -1493,8 +1493,8 @@ Formato:
     let workerOk = false;
     let workerAgent = null; // null = non ancora verificato, true/false dopo /health
     let localJarvis = null; // null = non verificato, {ok, models, agent} dopo probe
-    const APP_VERSION = "3.8.3";
-    const APP_BUILD = "v83";
+    const APP_VERSION = "3.8.6";
+    const APP_BUILD = "v86";
     let lastBackend = "none"; // "local-openjarvis" | "worker-agent" | "worker" | "mock"
     // Bridge Sentry: contesto runtime
     try {
@@ -4465,7 +4465,13 @@ Formato:
     })();
 
     let gTok = null, gExp = 0, gEv = null, gEvAt = 0;
-    let gMail = null, gMailAt = 0; // cache ultimi messaggi
+    let gMail = null, gMailAt = 0, gMailErr = "";
+    // Ultimo briefing salvato sul dispositivo: si vede subito all'avvio, poi arrivano i dati nuovi
+    let gCacheAt = 0;
+    try {
+      const c = JSON.parse(localStorage.getItem("hub:brief_cache") || "null");
+      if (c && localStorage.getItem("hub:gconnected") === "1" && Date.now() - c.at < 24 * 3600000) { gMail = c.mail; gEv = c.ev; gCacheAt = c.at; }
+    } catch (e) {} // cache ultimi messaggi
     try {
       // Preferisci sessionStorage, poi localStorage (sopravvive alla chiusura della PWA per la durata del token ~1h)
       let sv = null;
@@ -4556,7 +4562,8 @@ Formato:
     }
     function gDisconnect() {
       try { if (gTok && gisReady()) google.accounts.oauth2.revoke(gTok, () => {}); } catch (e) {}
-      gTok = null; gExp = 0; gEv = null;
+      gTok = null; gExp = 0; gEv = null; gMail = null; gCacheAt = 0;
+      try { localStorage.removeItem("hub:brief_cache"); } catch (e) {}
       try { sessionStorage.removeItem("hub:gtok"); } catch (e) {}
       try { localStorage.removeItem("hub:gtok"); } catch (e) {}
       localStorage.removeItem("hub:gconnected"); renderIntPanel(); renderBriefing();
@@ -4572,18 +4579,32 @@ Formato:
       return (j.items || []).map((e) => ({ id: e.id, title: e.summary || "(senza titolo)", start: e.start && e.start.dateTime ? Date.parse(e.start.dateTime) : Date.parse(((e.start && e.start.date) || "") + "T00:00:00"), allDay: !(e.start && e.start.dateTime), link: e.htmlLink }));
     }
     async function gRefresh(force) {
-      if (!gValid()) return;
-      if (!force && gEv && Date.now() - gEvAt < 10 * 60000) return;
-      try { gEv = await gEvents(Date.now() - 3600000, Date.now() + 48 * 3600000); gEvAt = Date.now(); renderBriefing(); } catch (e) {}
-      try { await gMailRefresh(force); } catch (e) {}
+      // Token scaduto (dura circa 1 ora): prima lo si rinnova, altrimenti all'avvio non si scarica nulla
+      if (!gValid() && !(gWas() && await gEnsure(12000))) return;
+      const cal = (async () => {
+        if (!force && gEv && Date.now() - gEvAt < 10 * 60000) return;
+        try { gEv = await gEvents(Date.now() - 3600000, Date.now() + 48 * 3600000); gEvAt = Date.now(); renderBriefing(); } catch (e) {}
+      })();
+      const mail = gMailRefresh(force).then(() => { try { renderBriefing(); } catch (e) {} });
+      await Promise.all([cal, mail]);
+      if (gValid() && gWas() && !gMailErr && gMail) {
+        gCacheAt = Date.now();
+        try { localStorage.setItem("hub:brief_cache", JSON.stringify({ at: gCacheAt, mail: gMail, ev: gEv })); } catch (e) {}
+        try { renderBriefing(); } catch (e) {}
+      }
     }
 
     /* ----- Gmail API ----- */
     async function gmailApi(path, opt) {
       if (!gValid()) throw new Error("Google non collegato");
-      const r = await fetch("https://gmail.googleapis.com/gmail/v1" + path, Object.assign({
+      const call = () => fetch("https://gmail.googleapis.com/gmail/v1" + path, Object.assign({
         headers: { Authorization: "Bearer " + gTok, "Content-Type": "application/json" }
       }, opt || {}));
+      let r = await call();
+      if (r.status === 401 && gWorkerBase()) {
+        // token rifiutato: se ne chiede uno nuovo al Worker e si riprova una volta
+        try { if (await gWorkerFetchToken()) r = await call(); } catch (e) {}
+      }
       const t = await r.text();
       let j; try { j = JSON.parse(t); } catch { j = { raw: t }; }
       if (!r.ok) throw new Error(j.error?.message || j.message || ("Gmail HTTP " + r.status));
@@ -4609,11 +4630,11 @@ Formato:
       const max = Math.min(15, (opts && opts.max) || 8);
       const list = await gmailApi("/users/me/messages?maxResults=" + max + "&q=" + encodeURIComponent(q));
       const ids = (list.messages || []).map(m => m.id);
-      const out = [];
-      for (const id of ids.slice(0, max)) {
+      let lastErr = null;
+      const out = await Promise.all(ids.slice(0, max).map(async (id) => {
         try {
           const m = await gmailApi("/users/me/messages/" + id + "?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date&metadataHeaders=To");
-          out.push({
+          return {
             id,
             threadId: m.threadId,
             snippet: (m.snippet || "").replace(/\s+/g, " ").trim(),
@@ -4622,10 +4643,12 @@ Formato:
             subject: gmailHeader(m.payload && m.payload.headers, "Subject") || "(senza oggetto)",
             date: gmailHeader(m.payload && m.payload.headers, "Date"),
             unread: ((m.labelIds || []).indexOf("UNREAD") >= 0)
-          });
-        } catch (e) {}
-      }
-      return out;
+          };
+        } catch (e) { lastErr = e; return null; }
+      }));
+      const ok = out.filter(Boolean);
+      if (ids.length && !ok.length && lastErr) throw lastErr;
+      return ok;
     }
 
     async function gMailRefresh(force) {
@@ -4634,9 +4657,10 @@ Formato:
       try {
         gMail = await gMailList({ q: "in:inbox newer_than:5d", max: 8 });
         gMailAt = Date.now();
+        gMailErr = "";
       } catch (e) {
-        // scope mancante o API non abilitata: non bloccare il resto
-        if (!gMail) gMail = [];
+        // non blocca il resto, ma il motivo viene mostrato nel briefing
+        gMailErr = (e && e.message) || "errore di rete";
       }
     }
 
@@ -4741,14 +4765,51 @@ Formato:
       return (m.unread ? "● " : "") + who + " — «" + m.subject + "»" + (m.snippet ? ": " + m.snippet.slice(0, 80) : "");
     }
 
+    const IS_ANDROID = /Android/i.test(navigator.userAgent);
+    const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
     function openGmailMessage(id) {
       try {
+        // Sul telefono si apre l'app (sulla inbox): il link a un singolo messaggio aprirebbe il sito
+        if (IS_ANDROID) { location.href = intentOpenPackage("com.google.android.gm"); return true; }
+        if (IS_IOS) { location.href = "googlegmail:///"; return true; }
         const url = id
           ? ("https://mail.google.com/mail/u/0/#inbox/" + encodeURIComponent(id))
           : "https://mail.google.com/mail/u/0/#inbox";
         window.open(url, "_blank", "noopener");
         return true;
       } catch (e) { return false; }
+    }
+    // Tocco su una riga email o calendario del briefing
+    document.addEventListener("click", (e) => {
+      const a = e.target.closest && e.target.closest("a[href]");
+      if (!a) return;
+      if (a.dataset.mailId) { e.preventDefault(); showMail(a.dataset.mailId); return; }
+      if ((IS_ANDROID || IS_IOS) && a.href.startsWith("https://mail.google.com/")) { e.preventDefault(); openGmailInbox(); }
+      else if (IS_ANDROID && a.href.startsWith("https://calendar.google.com/")) { e.preventDefault(); openCalendarApp(); }
+    });
+    async function showMail(id) {
+      const d = document.createElement("dialog");
+      d.style.cssText = "width:min(94vw,560px);max-height:85vh;padding:16px;border:1px solid #444;border-radius:14px;background:#111;color:#eee";
+      const el = (tag, text, css) => { const n = document.createElement(tag); n.textContent = text; if (css) n.style.cssText = css; d.appendChild(n); return n; };
+      const title = el("h3", "Carico l'email…", "margin:0 0 4px");
+      const from = el("p", "", "margin:0 0 12px;opacity:.7;font-size:13px");
+      const body = el("div", "", "white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.5");
+      const bar = el("div", "", "display:flex;gap:8px;margin-top:16px");
+      [["Apri Gmail", () => openGmailMessage(id)], ["Chiudi", () => d.close()]].forEach(([label, fn]) => {
+        const b = document.createElement("button"); b.type = "button"; b.className = "pill"; b.textContent = label; b.onclick = fn; bar.appendChild(b);
+      });
+      d.addEventListener("close", () => d.remove());
+      document.body.appendChild(d); d.showModal();
+      try {
+        if (!gValid() && !(await gEnsure(12000))) throw new Error("sessione Google scaduta");
+        const m = await gMailRead(id);
+        title.textContent = m.subject; from.textContent = m.from + (m.date ? " · " + m.date : "");
+        body.textContent = m.body || m.snippet || "(nessun testo)";
+      } catch (e) { title.textContent = "Email non caricata"; body.textContent = e.message; }
+    }
+    function openCalendarApp() {
+      if (IS_ANDROID) location.href = intentOpenPackage("com.google.android.calendar");
+      else window.open("https://calendar.google.com/", "_blank", "noopener");
     }
     function openGmailInbox() { return openGmailMessage(null); }
 
@@ -5976,12 +6037,19 @@ Formato:
       return s;
     }
 
-    function intentOpenPackage(pkg, fallbackUrl) {
-      // Lancia app per package; fallback browser
-      let s = "intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=" + pkg;
-      if (fallbackUrl) s += ";S.browser_fallback_url=" + encodeURIComponent(fallbackUrl);
-      s += ";end";
-      return s;
+    // App che aprono da sole i propri indirizzi https: è il modo più affidabile da Chrome
+    const APP_LINKS = {
+      "com.google.android.youtube": "www.youtube.com/",
+      "com.google.android.apps.youtube.music": "music.youtube.com/",
+      "com.google.android.apps.maps": "maps.google.com/",
+      "com.spotify.music": "open.spotify.com/",
+      "com.instagram.android": "www.instagram.com/",
+      "com.netflix.mediaclient": "www.netflix.com/"
+    };
+    function intentOpenPackage(pkg) {
+      // Senza browser_fallback_url: mai la versione web (se l'app manca si apre il Play Store)
+      if (APP_LINKS[pkg]) return "intent://" + APP_LINKS[pkg] + "#Intent;scheme=https;package=" + pkg + ";end";
+      return "intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=" + pkg + ";end";
     }
 
     function androidControl(kind, arg) {
@@ -6055,7 +6123,8 @@ Formato:
           const app = findExtApp(a) || (a.includes(".") ? { pkg: a, url: "https://play.google.com/store/apps/details?id=" + a, names: [a] } : null);
           if (!app) return { href: "market://search?q=" + enc, say: "Non conosco «" + a + "»: cerco sul Play Store." };
           if (app.action) return { href: androidIntent(app.action, app.pkg ? { package: app.pkg } : null), say: "Apro " + app.names[0] + "." };
-          if (app.pkg) return { href: intentOpenPackage(app.pkg, app.url), say: "Apro " + app.names[0] + "." };
+          if (app.pkg && IS_ANDROID) return { href: intentOpenPackage(app.pkg), say: "Apro " + app.names[0] + "." };
+          if (IS_IOS && app.scheme && /^[a-z-]+:\/\/$/.test(app.scheme)) return { href: app.scheme, say: "Apro " + app.names[0] + "." };
           if (app.url) return { href: app.url, say: "Apro " + app.names[0] + "." };
           return null;
         }
@@ -6516,10 +6585,10 @@ Formato:
           }
           // Leggi / apri: "leggi l'ultima email" / "apri la mail di mario" / "apri le email"
           if (/\b(leggi|apri|mostrami|dimmi|apri(?:mi)?|apri le)\b/i.test(q) && /\b(email|mail|posta|messaggio|inbox|gmail)\b/i.test(q)) {
-            await gMailRefresh(false);
             // Solo inbox: "apri le email" / "apri gmail" / "apri inbox"
             if (/\b(apri|apri(?:mi)?)\b/i.test(q) && /\b(le email|le mail|la posta|inbox|gmail)\b/i.test(q) && !/\b(ultima|quest[oa]|di\s+|da\s+)/i.test(q)) {
               openGmailInbox();
+              await gMailRefresh(false);
               const list = gMail || [];
               const unread = list.filter(m => m.unread).length;
               const summary = list.length
@@ -6527,6 +6596,7 @@ Formato:
                 : "Inbox aperta. Nessuna email recente in cache.";
               return localPayload("Apro Gmail. " + summary, "gmail.open_inbox", { count: list.length, unread });
             }
+            await gMailRefresh(false);
             let pick = (gMail || [])[0];
             const fromM = q.match(/\b(?:di|da)\s+([\w.\-]+@[\w.\-]+|[\wàèéìòù]+)/i);
             if (fromM && gMail) {
@@ -7286,20 +7356,20 @@ Formato:
       const connectG = (!gWas() && gClientId()) ? `<div class="brief-row"><small>Google</small><span>Collega agenda ed email</span><button type="button" class="rem-done" data-int="g-on" style="min-width:auto;padding:0 12px;font-size:13px">Collega</button></div>` : "";
       // Email rows
       let mailRows = "";
-      if (gValid() && gMail && gMail.length) {
+      if (gWas() && gMail && gMail.length) {
         const unread = gMail.filter(m => m.unread);
         const show = (typeof topMails === "function" ? topMails(5) : (unread.length ? unread : gMail)).slice(0, 5);
         mailRows = show.map(m => {
           const who = (m.from || "").replace(/<.*>/, "").trim() || m.from || "?";
           const hot = typeof scoreMailImportance === "function" && scoreMailImportance(m) >= 4;
           const label = (m.unread ? "● " : "") + (hot ? "★ " : "") + who + " — " + (m.subject || "(senza oggetto)");
-          return `<a class="brief-row" href="https://mail.google.com/mail/u/0/#inbox/${encodeURIComponent(m.id)}" target="_blank" rel="noopener"><small>Email${hot ? " · priorità" : ""}</small><span>${memEsc(label.slice(0, 90))}</span><b aria-hidden="true">›</b></a>`;
+          return `<a class="brief-row" data-mail-id="${memEsc(m.id)}" href="https://mail.google.com/mail/u/0/#inbox/${encodeURIComponent(m.id)}" target="_blank" rel="noopener"><small>Email${hot ? " · priorità" : ""}</small><span>${memEsc(label.slice(0, 90))}</span><b aria-hidden="true">›</b></a>`;
         }).join("");
         if (unread.length) {
           mailRows += `<div class="brief-row"><small>Email</small><span>${unread.length} non lette</span><button type="button" class="rem-done" data-brief-act="open-mail" style="min-width:auto;padding:0 12px;font-size:13px">Apri inbox</button></div>`;
         }
       } else if (gValid()) {
-        mailRows = `<div class="brief-row"><small>Email</small><span>Inbox vuota o in caricamento</span></div>`;
+        mailRows = `<div class="brief-row"><small>Email</small><span>${gMailErr ? "Non caricate: " + memEsc(gMailErr.slice(0, 120)) : (gMail ? "Nessuna email negli ultimi 5 giorni" : "Caricamento…")}</span>${gMailErr ? '<button type="button" class="rem-done" data-brief-act="refresh" style="min-width:auto;padding:0 12px;font-size:13px">Riprova</button>' : ""}</div>`;
       }
       const remRows = (rems || []).map((r) => `<div class="brief-row"><small>Promemoria</small><span>${memEsc(r.text)}${r.due ? " · " + fmtWhen(r.due) : ""}</span><button type="button" class="rem-done" data-rem-done="1" data-id="${r.id}" aria-label="Segna come fatto">✓</button></div>`).join("");
       const rows = (items || []).map((i) => `<a class="brief-row" href="${actionLink(i.app, i.tool, {})}" target="_blank" rel="noopener"><small>${BRIEF_NAMES[i.app]}</small><span>${i.text}</span><b aria-hidden="true">›</b></a>`).join("");
@@ -7307,7 +7377,7 @@ Formato:
       const any = wxRow || evRows || reconnect || connectG || mailRows || remRows || rows || tipRows;
       const empty = !any ? (linked ? '<p class="brief-note">Tutto in ordine: nulla di urgente.</p>' : '<p class="brief-note">Nessuna app collegata: aprile una volta per vedere qui i tuoi dati.</p>') : "";
       const hint = !wxLoc() && !gWas() && !gClientId() ? '<p class="brief-note">Per meteo e agenda vai in Setup → Collegamenti.</p>' : "";
-      el.innerHTML = `<div class="brief-head"><strong>Briefing</strong><span>${greeting()}</span></div>
+      el.innerHTML = `<div class="brief-head"><strong>Briefing</strong><span>${greeting()}${gCacheAt ? " · dati delle " + new Date(gCacheAt).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) : ""}</span></div>
         ${wxRow}${evRows}${reconnect}${connectG}${mailRows}${remRows}${rows}${tipRows}${empty}
         ${linked && missing.length ? `<p class="brief-note">Da collegare: ${missing.map((a) => BRIEF_NAMES[a]).join(", ")}.</p>` : ""}${hint}
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
@@ -7322,7 +7392,7 @@ Formato:
         b.addEventListener("click", async () => {
           const act = b.getAttribute("data-brief-act");
           if (act === "open-mail") { openGmailInbox(); showToast("Gmail aperto"); }
-          else if (act === "open-cal") { window.open("https://calendar.google.com/", "_blank", "noopener"); }
+          else if (act === "open-cal") { openCalendarApp(); }
           else if (act === "refresh") {
             showToast("Aggiorno briefing…");
             try { await Promise.all([wxRefresh(true), gRefresh(true)]); } catch (e) {}
@@ -7441,7 +7511,7 @@ Formato:
         }
         if (typeof caches !== "undefined") {
           const keys = await caches.keys();
-          await Promise.all(keys.map((k) => caches.delete(k)));
+          await Promise.all(keys.filter((k) => k.startsWith("saih-")).map((k) => caches.delete(k)));
         }
         // pulizia leggera storage temporaneo (non tocca memoria/routine)
         try {

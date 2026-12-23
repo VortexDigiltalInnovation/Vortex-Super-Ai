@@ -7,8 +7,8 @@
    5. Mock locale se tutto offline
 */
 window.HUB_CONFIG = {
-  appVersion: "3.8.3",
-  appBuild: "v83",
+  appVersion: "3.8.6",
+  appBuild: "v86",
 
   freeTierOnly: true,
 

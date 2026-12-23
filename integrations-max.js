@@ -593,6 +593,6 @@
     discordEmbed: discordEmbed,
     discordStatus: discordStatus,
     applyFreePreset: applyFreePreset,
-    version: "3.8.3"
+    version: "3.8.6"
   };
 })();
