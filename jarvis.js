@@ -13,6 +13,7 @@
   home.innerHTML = '<button type="button" class="jv-card" data-go="scad"></button>' +
     '<button type="button" class="jv-card jv-hero" data-go="brief"><div><strong>Briefing di oggi</strong><span class="jv-wx">Riassunto, priorità e meteo</span><em>Avvia briefing ▶</em></div><div class="jv-orb" aria-hidden="true"><i></i><i></i><i></i></div></button>' +
     '<h2>A tavola</h2><div class="jv-days" role="group" aria-label="Giorno"></div><div class="jv-card jv-food"></div><h2>Lista della spesa</h2><div class="jv-card jv-shop"></div>' +
+    '<h2>Le tue app</h2><div class="jv-apps"></div>' +
     '<h2>Modalità</h2><div class="jv-modes"></div><h2>Email</h2><div class="jv-list" aria-live="polite" style="display:grid;gap:10px"></div>';
   stage.insertBefore(home, card);
 
@@ -94,6 +95,30 @@
   }
   window.addEventListener("storage", bio);
 
+  /* Vortex Study, NEURA e Stylista: dati in sola lettura e ingresso diretto */
+  var lastApps = "";
+  function apps() {
+    var snap = readSnapshots(), v = (snap.vortex || {}).data, n = (snap.neura || {}).data, s = (snap.stylista || {}).data;
+    var sig = JSON.stringify([v, n, s]);
+    if (sig === lastApps) return; lastApps = sig;
+    var box = home.querySelector(".jv-apps"); box.textContent = "";
+    var num = function (x) { return x == null ? "–" : x; };
+    function card(app, name, lines, buttons) {
+      var c = box.appendChild(el("div", "jv-card"));
+      c.appendChild(el("b", "", name));
+      lines.forEach(function (t) { c.appendChild(el("p", "", t)); });
+      var row = c.appendChild(el("div", "jv-links"));
+      buttons.forEach(function (x) { var a = row.appendChild(el("a", "", x[0])); a.href = actionLink(app, x[1], {}); });
+    }
+    card("vortex", "Vortex Study", v ? [num(v.carte_da_ripassare) + " carte da ripassare", "Oggi " + num(v.minuti_oggi) + " min · serie " + num(v.serie_giorni) + " giorni"] : ["Apri l’app una volta per vedere i dati."],
+      [["Ripassa", "open_review"], ["Concentrati", "open_focus"]]);
+    card("neura", "NEURA", n ? [n.carte_da_ripassare == null ? "Apri NEURA aggiornata per vedere il ripasso" : n.carte_da_ripassare + " da ripassare · serie " + num(n.serie_giorni) + " giorni", "Livello " + num(n.livello) + " · " + num(n.parole_salvate) + " parole"] : ["Apri l’app una volta per vedere i dati."],
+      [["Ripassa", "open_review"], ["Lezioni", "open_lessons"]]);
+    var o = s && s.outfit_elenco && s.outfit_elenco[0];
+    card("stylista", "Stylista", s ? [num(s.capi_in_armadio) + " capi · " + num(s.outfit_salvati) + " outfit salvati"].concat(o ? [o.titolo + (o.capi ? ": " + o.capi : "")] : []) : ["Apri l’app una volta per vedere i dati."],
+      [["Consiglia outfit", "suggest_outfit"], ["Armadio", "open_wardrobe"]]);
+  }
+
   var start = Date.now(), last = "";
   function paint() {
     var soon = window.Scadenze ? Scadenze.soon() : [], google = gWas(), wx = null;
@@ -121,5 +146,5 @@
       row.appendChild(t); list.appendChild(row);
     });
   }
-  rest(); paint(); bio(); setInterval(function () { paint(); bio(); }, 2000);
+  rest(); paint(); bio(); apps(); setInterval(function () { paint(); bio(); apps(); }, 2000);
 })();

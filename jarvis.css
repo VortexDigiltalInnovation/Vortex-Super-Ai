@@ -69,3 +69,11 @@ html body.simple[data-tab="voice"] #mic-stage{display:flex!important}
 .jv-days .jv-today{text-decoration:underline;text-underline-offset:4px}
 .jv-seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
 .jv-days button[aria-pressed="true"],.jv-seg button[aria-pressed="true"]{background:var(--acc);color:var(--acc-ink)}
+/* le tue app */
+.jv-apps{display:grid;gap:10px}.jv-apps p{margin:4px 0}
+.jv-links{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.jv-links a{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--line);border-radius:14px;background:var(--surf);color:var(--fog);text-decoration:none;font-weight:600}
+/* intestazione: un solo stato, titolo su una riga */
+html body.simple #backend-chip{display:none!important}
+html body.simple .brand-wrap .brand-label{font-size:26px!important;white-space:nowrap}
+.jv-state{margin-left:auto}
