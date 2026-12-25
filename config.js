@@ -7,8 +7,8 @@
    5. Mock locale se tutto offline
 */
 window.HUB_CONFIG = {
-  appVersion: "3.8.4",
-  appBuild: "v84",
+  appVersion: "3.8.9",
+  appBuild: "v89",
 
   freeTierOnly: true,
 
@@ -53,7 +53,7 @@ window.HUB_CONFIG = {
     groq: {
       label: "Groq (free tier)",
       ai_base: "https://api.groq.com/openai/v1",
-      ai_model: "llama-3.1-8b-instant",
+      ai_model: "openai/gpt-oss-120b",
       note: "Chiave gratis su console.groq.com"
     },
     gemini_openai: {

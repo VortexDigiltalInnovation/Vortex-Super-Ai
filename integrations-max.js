@@ -39,7 +39,7 @@
   async function aiChat(prompt) {
     const base = get("ai_base") || "https://api.groq.com/openai/v1";
     const key = get("ai_key");
-    const model = get("ai_model") || "llama-3.1-8b-instant";
+    const model = String(get("ai_model") || "openai/gpt-oss-120b").replace(/^llama-3\.[13]-.*(instant|versatile)$/, "openai/gpt-oss-120b");
     if (!key) throw new Error("Manca AI API key (Setup → Integrazioni → AI)");
     const j = await jfetch(base.replace(/\/+$/, "") + "/chat/completions", {
       method: "POST",
@@ -508,7 +508,7 @@
     const fields = [
       ["ai_key", "AI key gratis (Groq / Gemini / altro)", "password"],
       ["ai_base", "AI base URL (default Groq free)", "url"],
-      ["ai_model", "Modello free (es. llama-3.1-8b-instant)", "text"],
+      ["ai_model", "Modello free (es. openai/gpt-oss-120b)", "text"],
       ["telegram_token", "Telegram bot token", "password"],
       ["telegram_chat", "Telegram chat id", "text"],
       ["discord_webhook", "Discord webhook URL", "url"],
