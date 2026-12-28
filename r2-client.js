@@ -1,7 +1,7 @@
 /* Backup della memoria di Jarvis sul Worker jarvis-google (database D1, cifrato).
    Il nome "R2" resta solo per compatibilità con i comandi esistenti. Non salva mai token o password. */
 (function () {
-  const KEYS = ["hub:memory:v1", "hub:memory:facts:v1", "hub:persona", "hub:routines:v1", "hub:rules:v1", "hub:custom_cmds:v1", "hub:sched:v1"];
+  const KEYS = ["hub:memory:v1", "hub:memory:facts:v1", "hub:memory:pending:v1", "hub:persona", "hub:routines:v1", "hub:rules:v1", "hub:custom_cmds:v1", "hub:sched:v1"];
   async function call(path, body) {
     const base = String((window.HUB_CONFIG || {}).googleWorkerUrl || "").replace(/\/+$/, "");
     const token = (document.getElementById("g-token")?.value || "").trim();
